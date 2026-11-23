@@ -399,8 +399,8 @@ class ApiISOSettingsEditor(QWidget):
         pruning_form.addRow("Based on", self.pruning_basis)
         pruning_layout.addLayout(pruning_form)
         self.pruning_note = _label(
-            "The engine chooses pruning thresholds from accumulated weighted receiver levels and the "
-            "number of sources. Empirical margins aim to approximate the chosen overall level (dBA or dBC); "
+            "The engine may omit weak direct paths and chooses reflection thresholds from accumulated "
+            "weighted receiver levels and the number of sources. Empirical margins aim to approximate the chosen overall level (dBA or dBC); "
             "there is no certified total-error bound. Individual octave bands, especially quiet ones, may "
             "lose more accuracy. Switch pruning off for accuracy-sensitive octave-band work. "
             "Back-calculation always uses unpruned paths.")

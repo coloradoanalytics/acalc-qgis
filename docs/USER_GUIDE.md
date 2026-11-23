@@ -502,10 +502,10 @@ For a forward calculation of receiver levels:
    and review **Calculation Parameters**. Ground method, environmental inputs,
    reflection order, pruning and source-integration controls are saved with the
    model. **Pruning** is off by default. When switched on, choose whether it is
-   based on dBA or dBC: as the calculation progresses, paths not expected to
-   raise that overall level at any receiver are abandoned. Thresholds are set
-   automatically; overall levels stay very close to an unpruned calculation, but
-   individual octave bands may lose accuracy. Models that had the former
+   based on dBA or dBC: the engine may omit weak direct paths and, as the calculation
+   progresses, reflection paths not expected to raise that overall level at a
+   receiver. Thresholds are set automatically using empirical margins with no
+   certified total-error bound; individual octave bands may lose more accuracy. Models that had the former
    numeric cutoff switched on open with dBA pruning.
    Connection Settings contain only connection/discovery information.
    On the Calculation page, drag the divider below the variant tree to give

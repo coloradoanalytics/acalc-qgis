@@ -1007,7 +1007,9 @@ Resolved values are echoed in the result.
 
 With a `pruning_strategy`, the engine chooses cutoffs from accumulated weighted
 receiver levels and the number of sources. In both implementations described
-below, direct paths are unpruned. After all direct work completes, a reflection
+below, direct paths are unpruned by cutoffs; engine-iso 46b5894 (development,
+not released) additionally ranks and may omit low-bound direct paths, as described
+after this paragraph. After all direct work completes, a reflection
 task takes its cutoffs from the contributions completed when it starts. The
 margin is 10 log10(source count) + 15 dB for dBA or + 20 dB for dBC in
 released engine-iso 0.1.4. P1 step 1 development uses a margin of
@@ -1036,6 +1038,20 @@ these engine implementations. Unpruned results do not depend on the pruning
 strategy. The margins are empirical and provide no certified total-error
 bound; individual octave bands, especially quiet ones, can lose more accuracy.
 Switch pruning off for accuracy-sensitive octave-band or source-transfer work.
+
+Engine-iso 46b5894 (development; not in released 0.1.4) ranks direct paths at
+each receiver by a conservative upper bound. Sources within c dB of the largest
+bound (c = 20 dB for dBA, 25 dB for dBC) are evaluated first; lower-bound
+sources are omitted while their bounds sum to at most 10^(−c/10) of the
+weighted energy those leaders delivered there (at most 0.043 dB dBA, 0.014 dB
+dBC, weighted level only, direct paths only). Omitted bounds are reported as
+omitted energy, and `diagnostics.pruning.direct` counts `leading_pairs`,
+`evaluated_pairs`, `omitted_pairs` and `unranked_pairs`. The engine's internal
+work-item input gains `receiver_actions`; that is an engine-node protocol and
+not part of the request the plugin sends. The plugin sends only
+`pruning_strategy`, reads only advertised capabilities, `path_counts` and the
+per-band omission fields it already validates, and ignores the new
+diagnostics; it needs no change. Back-calculation still disables pruning.
 Path counts include beams re-expanded for each order.
 
 Either kind of cutoff prunes a band only when a conservative upper bound on its
