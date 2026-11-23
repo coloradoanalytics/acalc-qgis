@@ -1039,12 +1039,17 @@ strategy. The margins are empirical and provide no certified total-error
 bound; individual octave bands, especially quiet ones, can lose more accuracy.
 Switch pruning off for accuracy-sensitive octave-band or source-transfer work.
 
-Engine-iso 46b5894 (development; not in released 0.1.4) ranks direct paths at
-each receiver by a conservative upper bound. Sources within c dB of the largest
-bound (c = 20 dB for dBA, 25 dB for dBC) are evaluated first; lower-bound
-sources are omitted while their bounds sum to at most 10^(−c/10) of the
-weighted energy those leaders delivered there (at most 0.043 dB dBA, 0.014 dB
-dBC, weighted level only, direct paths only). Omitted bounds are reported as
+Engine-iso development commits from 46b5894, as corrected by c0c1cbd (not in
+released 0.1.4), rank direct paths at each receiver by a conservative upper
+bound. Sources within c dB of the largest bound (c = 20 dB for dBA, 25 dB for
+dBC) are evaluated first; lower-bound sources are omitted only while, in every
+octave band, their bounds sum to at most 10^(−c/10) of the energy those leaders
+delivered in that band. That limits the direct-path loss of each band and of the
+weighted level (0.043 dB dBA, 0.014 dB dBC) and does not cover reflections,
+where the margin stays empirical and a band carried mainly by reflection can
+lose much of its energy. An engine build that contains 46b5894 but not c0c1cbd
+limits only the weighted direct-path loss, so a band can lose more; retain the
+captured engine build identity when interpreting saved results. Omitted bounds are reported as
 omitted energy, and `diagnostics.pruning.direct` counts `leading_pairs`,
 `evaluated_pairs`, `omitted_pairs` and `unranked_pairs`. The engine's internal
 work-item input gains `receiver_actions`; that is an engine-node protocol and
