@@ -7,7 +7,7 @@
   },
   "artifact": "acalc-qgis-0.8.4.zip",
   "inputs_sha256": {
-    "acalc/API.md": "8548fea0a38dfcf6f955f1e01b1eb5524fd69a6a4b407c91403633dec6c2d0f4",
+    "acalc/API.md": "51f077781d2ccb97804b90110e1bb172c2caf75f3b654c44c66e6d108fe06417",
     "acalc/CADNAA_EXPORT.md": "a9462a1b23e26d134eecca6fa8a0d0c2b0ddb2ad285dacc36685b44388d8b671",
     "acalc/CONTRIBUTING.md": "5d6ae6b32ad3a198c5a55aed68571b71de25845f6af7daeff677497e902b395f",
     "acalc/COPYRIGHT": "9b6af8795d2a54ea52255b0cad4741dbb0f0df6a00ec78bfda37b6cd076336d5",
@@ -24,7 +24,7 @@
     "acalc/api_model.py": "fb36a334520d1ba030fcdb9c47a946806fbf73e428b342f0f3458da1d893eac3",
     "acalc/api_parameters.py": "23126610ffdd2147be34dc0c62c4b7fd98831724dd3309b04e0cd9c885120a4b",
     "acalc/api_scene.py": "0d609b7e40fc2c0636243a2e890eeb51b6f13dc70adadfa03d9350b37ee7dfe2",
-    "acalc/api_settings_ui.py": "820756acc2a78da06aee2f7f1ff8fff3afe6c22b488c2bd407532c5fb946c6cc",
+    "acalc/api_settings_ui.py": "2ff7ca74b27e693899a6b742218f27037abaab7bb71b913b0909ca27943960cf",
     "acalc/area_results.py": "f2e119ff043a0f7da5a42173865b5f599ca703cf54c5a8557c4e29a3a2f37e94",
     "acalc/area_results_ui.py": "5882fa835d1184119113e82bf71dd775d4c72ea02397e105248974cfec346b09",
     "acalc/back_calculation.py": "a7968d6cbb9754dc4f0d97ac445faf1e69b98b977ec7154719a97d4ee257b8ed",
@@ -84,11 +84,11 @@
   },
   "packager_sha256": "b6c7dedb4dd719c187ef7dc54853ef7a2aa57205772ad4bed59436d10355d240",
   "product": "acalc-qgis",
-  "sha256": "2862612f5f2cf03fdb0f4b9db53a547ac6aa176e5e38b3ac029e1bd567c26585",
+  "sha256": "578dff523f38250d2bb4936de764b00c69302200b3b8d7608d328ee159bc2c45",
   "source": {
     "scope": "packaged files listed in inputs_sha256",
     "tree_hash_format": "canonical-inputs-json-v1",
-    "tree_sha256": "efc46b3ebe4e6c7b52ca63a09643fe28587629a21a1e7afdf780da7f3796fb93",
+    "tree_sha256": "cecbf30a2f29a34ff12dde731345d9c817999d70d814f10f9d64e686ed7e8b58",
     "url": "https://github.com/coloradoanalytics/acalc-qgis/tree/main"
   },
   "tools": {

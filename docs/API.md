@@ -995,7 +995,7 @@ Resolved values are echoed in the result.
 | --- | --- | --- |
 | `ground_method` | `"general"` | `"general"` or manually selected `"mean_path_height"`; see ground methods below. |
 | `max_reflect_order` | `0` | Integer 0–5; counts reflecting faces only. |
-| `pruning_strategy` | `null` | `"dba"` or `"dbc"`: automatic live pruning that protects that weighted level; `null` disables it. Must be one of the advertised `pruning_strategies`. |
+| `pruning_strategy` | `null` | `"dba"` or `"dbc"`: automatic live pruning intended to approximate that weighted level using empirical margins; `null` disables it. Must be one of the advertised `pruning_strategies`. |
 | `minimum_contribution_db` | `null` | Optional fixed absolute unweighted octave SPL threshold in dB re 20 µPa. Omitted or `null` disables it; any finite number enables it. Equality is retained. Must be null with a `pruning_strategy`. |
 | `area_raster_factor` | `0.5` | Positive, at most 0.5; cell extent/distance refinement factor. |
 | `area_max_extent_m` | `null` | Optional positive maximum cell extent. |
@@ -1005,20 +1005,38 @@ Resolved values are echoed in the result.
 | `meteorological_mode` | `"downwind"` | `"downwind"` or `"long_term"`, subject to supported source/path combinations. |
 | `c0` | `0` | Finite nonnegative C₀ in dB; must be zero for downwind output. |
 
-With a `pruning_strategy`, the engine evaluates each reflection order of each
-source as a separate task. Direct paths are never pruned. Once every source's
-direct paths have completed, each reflection task uses, when it starts,
-per-band cutoffs of
-(quietest receiver's weighted level from contributions completed so far)
-− (10 log10(source count) + 15 dB for dBA or + 20 dB for dBC)
-− (band weighting). No order waits for the previous one; cutoffs only rise as
-tasks complete. Pruned results therefore depend slightly on scheduling and can
-differ between runs; unpruned results do not. `diagnostics.pruning.stages`
-reports, per reflection order, `tasks_without_cutoff` and the lowest and highest
-applied `weighted_cutoff_db` (null if none). The margin is empirical: weighted
-totals stayed within about 0.02 dB of unpruned results in the recorded tests,
-but no bound is certified and individual octave bands can lose more. Path
-counts include beams re-expanded for each order.
+With a `pruning_strategy`, the engine chooses cutoffs from accumulated weighted
+receiver levels and the number of sources. In both implementations described
+below, direct paths are unpruned. After all direct work completes, a reflection
+task takes its cutoffs from the contributions completed when it starts. The
+margin is 10 log10(source count) + 15 dB for dBA or + 20 dB for dBC in
+released engine-iso 0.1.4. P1 step 1 development uses a margin of
+10 log10(source count) + 20 dB for dBA or + 25 dB for dBC. Subtract the band
+weighting to convert a weighted threshold to a per-band cutoff.
+
+The released engine-iso 0.1.4 uses the quietest receiver with positive accumulated
+weighted energy as a shared reference. P1 step 1 development changes that
+reference to each receiver's own accumulated weighted level. Under P1, a
+receiver with no accumulated energy has no cutoff. Shared reflection-prefix
+decisions use the lowest threshold of the task's receiver block, with no prefix
+cutoff if any receiver in that block has no threshold. These development
+semantics do not describe the released 0.1.4 engine. No advertised capability flag currently distinguishes
+the two rules; retain the captured engine build identity and consult
+`diagnostics.pruning.rule` when interpreting a saved result.
+
+`diagnostics.pruning.stages` reports `tasks_without_cutoff` and
+`weighted_cutoff_db` per reflection order. The latter is a lowest/highest range
+(null if none): the earlier rule reports thresholds derived from the shared
+quietest-receiver reference; P1 step 1 reports the range of receiver thresholds
+applied across the tasks. It is a diagnostic range, not an error bound.
+
+No reflection order waits for the previous one; cutoffs can rise as tasks
+complete. Pruned results can therefore differ with scheduling and between
+these engine implementations. Unpruned results do not depend on the pruning
+strategy. The margins are empirical and provide no certified total-error
+bound; individual octave bands, especially quiet ones, can lose more accuracy.
+Switch pruning off for accuracy-sensitive octave-band or source-transfer work.
+Path counts include beams re-expanded for each order.
 
 Either kind of cutoff prunes a band only when a conservative upper bound on its
 energy is below the cutoff, before its paths are built. Reflection beams are

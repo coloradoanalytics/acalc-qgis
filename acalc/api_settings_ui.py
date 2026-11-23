@@ -389,7 +389,7 @@ class ApiISOSettingsEditor(QWidget):
         pruning = QGroupBox("Pruning")
         pruning_layout = QVBoxLayout(pruning)
         pruning_form = QFormLayout()
-        self.pruning_check = QCheckBox("Prune paths that will not raise the overall level")
+        self.pruning_check = QCheckBox("Enable automatic pruning (approximate)")
         self.pruning_basis = QComboBox()
         self.pruning_basis.addItem("dBA", "dba")
         self.pruning_basis.addItem("dBC", "dbc")
@@ -399,11 +399,11 @@ class ApiISOSettingsEditor(QWidget):
         pruning_form.addRow("Based on", self.pruning_basis)
         pruning_layout.addLayout(pruning_form)
         self.pruning_note = _label(
-            "Pruning speeds up the calculation. As it progresses, sound paths that are not expected to "
-            "raise the chosen overall level (dBA or dBC) at any receiver are abandoned. Thresholds are set "
-            "automatically from the quietest receiver and the number of sources. Overall levels stay very "
-            "close to an unpruned calculation, but individual octave bands, especially quiet ones, may lose "
-            "accuracy. Switch pruning off when octave-band results matter.")
+            "The engine chooses pruning thresholds from accumulated weighted receiver levels and the "
+            "number of sources. Empirical margins aim to approximate the chosen overall level (dBA or dBC); "
+            "there is no certified total-error bound. Individual octave bands, especially quiet ones, may "
+            "lose more accuracy. Switch pruning off for accuracy-sensitive octave-band work. "
+            "Back-calculation always uses unpruned paths.")
         pruning_layout.addWidget(self.pruning_note)
         outer.addWidget(pruning)
         self.integration_toggle = QToolButton()
