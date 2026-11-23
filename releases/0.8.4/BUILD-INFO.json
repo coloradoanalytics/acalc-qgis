@@ -7,7 +7,7 @@
   },
   "artifact": "acalc-qgis-0.8.4.zip",
   "inputs_sha256": {
-    "acalc/API.md": "2ac8f88ecd20e596e54d07672efdbd7710efdec37a8b5855a1d5dd695b17814f",
+    "acalc/API.md": "9bcb7c53139c0a718900f9e80434af5c62ae04f48f10820b847cf976a8381277",
     "acalc/CADNAA_EXPORT.md": "a9462a1b23e26d134eecca6fa8a0d0c2b0ddb2ad285dacc36685b44388d8b671",
     "acalc/CONTRIBUTING.md": "5d6ae6b32ad3a198c5a55aed68571b71de25845f6af7daeff677497e902b395f",
     "acalc/COPYRIGHT": "9b6af8795d2a54ea52255b0cad4741dbb0f0df6a00ec78bfda37b6cd076336d5",
@@ -84,11 +84,11 @@
   },
   "packager_sha256": "b6c7dedb4dd719c187ef7dc54853ef7a2aa57205772ad4bed59436d10355d240",
   "product": "acalc-qgis",
-  "sha256": "252c8b7168b1dd6b38a71c066fe5b396cf17a5fe779cfacfd6a41a1524ebd6b7",
+  "sha256": "403f45602ae9559a060ac147b038eb1a54f59a5ace5f0dd9f6b79a23c418394c",
   "source": {
     "scope": "packaged files listed in inputs_sha256",
     "tree_hash_format": "canonical-inputs-json-v1",
-    "tree_sha256": "084c8bb7a903a016191ce7109259a56349e25b3b6fc71ae35b3912e46ee08e69",
+    "tree_sha256": "127ff83841ca4b9d9ef8da301fc85208594e4239918d0a35d11b7b77fafdd00c",
     "url": "https://github.com/coloradoanalytics/acalc-qgis/tree/main"
   },
   "tools": {

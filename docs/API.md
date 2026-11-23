@@ -1007,9 +1007,9 @@ Resolved values are echoed in the result.
 
 With a `pruning_strategy`, the engine chooses cutoffs from accumulated weighted
 receiver levels and the number of sources. In both implementations described
-below, direct paths are unpruned by cutoffs; engine-iso 46b5894 (development,
-not released) additionally ranks and may omit low-bound direct paths, as described
-after this paragraph. After all direct work completes, a reflection
+below, direct paths are unpruned by cutoffs; engine-iso development commits
+from 46b5894, as corrected by c0c1cbd (not released), additionally rank and may
+omit low-bound direct paths, as described after this paragraph. After all direct work completes, a reflection
 task takes its cutoffs from the contributions completed when it starts. The
 margin is 10 log10(source count) + 15 dB for dBA or + 20 dB for dBC in
 released engine-iso 0.1.4. P1 step 1 development uses a margin of
