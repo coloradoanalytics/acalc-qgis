@@ -48,10 +48,10 @@ class InactiveCellDelegate(QStyledItemDelegate):
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
-        if not (index.flags() & Qt.ItemIsEnabled and index.flags() & Qt.ItemIsEditable):
+        if not (index.flags() & Qt.ItemFlag.ItemIsEnabled and index.flags() & Qt.ItemFlag.ItemIsEditable):
             option.backgroundBrush = QBrush(self.background)
-            option.palette.setColor(QPalette.Text, self.foreground)
-            option.state &= ~QStyle.State_Selected
+            option.palette.setColor(QPalette.ColorRole.Text, self.foreground)
+            option.state &= ~QStyle.StateFlag.State_Selected
 
 
 class NewProjectDialog(QDialog):
@@ -85,8 +85,8 @@ class NewProjectDialog(QDialog):
         self.elevation_units = unit_combo()
         form.addRow("Elevation / height units", self.elevation_units)
         layout.addLayout(form)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("Create model")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Create model")
         buttons.accepted.connect(self.validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -140,8 +140,8 @@ class ProjectCoordinatesDialog(QDialog):
         self.error.setWordWrap(True)
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.Apply | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Apply).clicked.connect(self.validate)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Apply | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
@@ -181,7 +181,7 @@ class FeatureDialog(QDialog):
             self.face_power_spectra = spectra
         self._height_conversion_error = None
         self._updating_coordinates = False
-        dark = self.palette().color(QPalette.Base).lightness() < 128
+        dark = self.palette().color(QPalette.ColorRole.Base).lightness() < 128
         inactive_background = "#424242" if dark else "#e2e2e2"
         inactive_foreground = "#b8b8b8" if dark else "#606060"
         self.setStyleSheet(
@@ -264,7 +264,7 @@ class FeatureDialog(QDialog):
         self.tabs = QTabWidget()
         if kind.is_building:
             from .building_preview import BuildingPreview
-            self.building_splitter = QSplitter(Qt.Horizontal)
+            self.building_splitter = QSplitter(Qt.Orientation.Horizontal)
             self.building_splitter.setChildrenCollapsible(False)
             self.building_splitter.addWidget(self.tabs)
             preview_page = QWidget()
@@ -351,7 +351,7 @@ class FeatureDialog(QDialog):
             tips = {"per_point": "Edit ground Z for each point.",
                     "uniform": "Edit ground Z in the first row; all other points use that elevation."}
             for index in range(self.ground_mode.count()):
-                self.ground_mode.setItemData(index, tips[self.ground_mode.itemData(index)], Qt.ToolTipRole)
+                self.ground_mode.setItemData(index, tips[self.ground_mode.itemData(index)], Qt.ItemDataRole.ToolTipRole)
             controls.addRow("Ground Z" if kind.geometry == "Point" else "Ground points", self.ground_mode)
             coordinate_layout.addLayout(controls)
             self.raster_button = QPushButton("Take elevations from raster…")
@@ -401,8 +401,8 @@ class FeatureDialog(QDialog):
         self.table.setItemDelegate(InactiveCellDelegate(self.table, inactive_background, inactive_foreground))
         self.table.setHorizontalHeaderLabels(self.columns)
         self.table.horizontalHeader().setMinimumSectionSize(75)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setMinimumHeight(175)
         if kind.is_building:
             self.table.setMinimumHeight(220)
@@ -447,12 +447,12 @@ class FeatureDialog(QDialog):
             self.absorption_preview.setHorizontalHeaderLabels([f"{band} Hz" for band in OCTAVE_BANDS])
             self.absorption_preview.verticalHeader().hide()
             self.absorption_preview.horizontalHeader().setMinimumSectionSize(60)
-            self.absorption_preview.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.absorption_preview.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.absorption_preview.setFixedHeight(95)
-            self.absorption_preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            self.absorption_preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             material_layout.addWidget(self.absorption_preview)
             self.absorption_status = QLabel()
-            self.absorption_status.setTextFormat(Qt.PlainText)
+            self.absorption_status.setTextFormat(Qt.TextFormat.PlainText)
             self.absorption_status.setWordWrap(True)
             material_layout.addWidget(self.absorption_status)
             material_layout.addStretch()
@@ -486,13 +486,13 @@ class FeatureDialog(QDialog):
             self.spectrum_preview.setHorizontalHeaderLabels([f"{band} Hz" for band in OCTAVE_BANDS])
             self.spectrum_preview.horizontalHeader().setMinimumSectionSize(60)
             self.spectrum_preview.horizontalHeader().setDefaultSectionSize(85)
-            self.spectrum_preview.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.spectrum_preview.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.spectrum_preview.verticalHeader().hide()
             self.spectrum_preview.verticalHeader().setMinimumSectionSize(28)
-            self.spectrum_preview.verticalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.spectrum_preview.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.spectrum_preview.setMinimumHeight(90)
             self.spectrum_preview.setMaximumHeight(110)
-            self.spectrum_preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            self.spectrum_preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             spectrum_layout.addWidget(self.spectrum_preview)
             self.spectrum_status = QLabel()
             self.spectrum_status.setWordWrap(True)
@@ -509,7 +509,7 @@ class FeatureDialog(QDialog):
                 directivity_store, edit_directivity)
             self.directivity_page = QScrollArea()
             self.directivity_page.setWidgetResizable(True)
-            self.directivity_page.setFrameShape(QScrollArea.NoFrame)
+            self.directivity_page.setFrameShape(QScrollArea.Shape.NoFrame)
             self.directivity_page.setWidget(self.directivity)
             self.tabs.addTab(self.directivity_page, "Directionality")
         if kind.key == "measurement":
@@ -528,7 +528,7 @@ class FeatureDialog(QDialog):
             measurement_layout.addWidget(QLabel("Unweighted octave-band levels (dB)"))
             self.measurement_bands = SpectrumTable(1, len(MEASUREMENT_FIELDS))
             self.measurement_bands.setHorizontalHeaderLabels([f"{band} Hz" for band in OCTAVE_BANDS])
-            self.measurement_bands.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.measurement_bands.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             for column, field in enumerate(MEASUREMENT_FIELDS):
                 value = feature_value(feature, field)
                 self.measurement_bands.setItem(0, column, QTableWidgetItem("" if value is None else str(value)))
@@ -585,8 +585,8 @@ class FeatureDialog(QDialog):
         save_hint.setWordWrap(True)
         save_hint.setStyleSheet("font-size: 12px;")
         layout.addWidget(save_hint)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText("Apply to layer")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Apply to layer")
         if object_actions:
             browsing = QHBoxLayout()
             self.previous_button = QPushButton("← Previous")
@@ -599,14 +599,14 @@ class FeatureDialog(QDialog):
                 browsing.addWidget(button)
             browsing.addStretch()
             layout.addLayout(browsing)
-            self.go_to_button = buttons.addButton("Go to " + kind.singular, QDialogButtonBox.ActionRole)
+            self.go_to_button = buttons.addButton("Go to " + kind.singular, QDialogButtonBox.ButtonRole.ActionRole)
             self.go_to_button.setToolTip("Apply changes to the layer, close this window, and zoom to this object.")
             self.go_to_button.clicked.connect(self.apply_and_go_to_object)
             if kind.is_building:
                 self.go_to_building_button = self.go_to_button
-            self.delete_button = buttons.addButton("Delete", QDialogButtonBox.ActionRole)
+            self.delete_button = buttons.addButton("Delete", QDialogButtonBox.ButtonRole.ActionRole)
             self.delete_button.clicked.connect(self.delete_requested.emit)
-            self.duplicate_button = buttons.addButton("Duplicate", QDialogButtonBox.ActionRole)
+            self.duplicate_button = buttons.addButton("Duplicate", QDialogButtonBox.ButtonRole.ActionRole)
             self.duplicate_button.setToolTip("Create a copy of the object as it currently exists in the layer, then open its properties.")
             self.duplicate_button.clicked.connect(self.duplicate_requested.emit)
         buttons.accepted.connect(self.validate)
@@ -615,14 +615,14 @@ class FeatureDialog(QDialog):
 
     def apply_and_go_to_object(self):
         self.validate()
-        self.go_to_building = self.result() == QDialog.Accepted
+        self.go_to_building = self.result() == QDialog.DialogCode.Accepted
         self.go_to_object = self.go_to_building
 
     def apply_and_navigate(self, target):
         if target is None:
             return
         self.validate()
-        if self.result() == QDialog.Accepted:
+        if self.result() == QDialog.DialogCode.Accepted:
             self.navigation_target = target
 
     def refresh_spectrum(self, *args):
@@ -634,7 +634,7 @@ class FeatureDialog(QDialog):
                 if value["values"][column] is not None:
                     text = str(value["values"][column])
             item = QTableWidgetItem(text)
-            item.setTextAlignment(Qt.AlignCenter)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             item.setToolTip(f"{band} Hz: {text}" + (" " + value["unit"] if value and text not in ("Unknown", "Zero energy") else ""))
             self.spectrum_preview.setItem(0, column, item)
         if record:
@@ -653,7 +653,7 @@ class FeatureDialog(QDialog):
             alpha = value["values"][column] if value else None
             text = "Unknown" if alpha is None else f"{alpha:g}"
             item = QTableWidgetItem(text)
-            item.setTextAlignment(Qt.AlignCenter)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             item.setToolTip(f"{band} Hz: α = {text}")
             self.absorption_preview.setItem(0, column, item)
         if record:
@@ -695,7 +695,7 @@ class FeatureDialog(QDialog):
         # Moving focus commits any active coordinate editor before sampling.
         self.raster_button.setFocus()
         dialog = RasterSelectionDialog(self, self.elevation_rasters)
-        if dialog.exec() != QDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
             record = dialog.selected_raster()
@@ -741,7 +741,7 @@ class FeatureDialog(QDialog):
                 # distracting representations such as 1500.5999999999999.
                 self.table.setItem(index, col, QTableWidgetItem(str(value)))
                 if self.kind.height_controls and col == 3:
-                    self.table.item(index, col).setData(Qt.UserRole + 1,
+                    self.table.item(index, col).setData(Qt.ItemDataRole.UserRole + 1,
                                                       "absolute_individual" if absolute_point else "individual")
         finally:
             self._updating_coordinates = False
@@ -808,7 +808,7 @@ class FeatureDialog(QDialog):
                                    len(self.building_preview.vertices) // 2,
                                    [s for s in self.face_sources if s["face"] == face_id], self.face_power_spectra,
                                    input_unit=self.input_unit)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.face_sources = [s for s in self.face_sources if s["face"] != face_id] + dialog.sources
             self.building_preview.set_sources(self.face_sources)
             self.update_building_preview()
@@ -827,7 +827,7 @@ class FeatureDialog(QDialog):
             return
         dialog = UnattachedSourcesDialog(self, sources, self.building_preview.faces,
                                          len(self.building_preview.vertices) // 2)
-        if dialog.exec() == QDialog.Accepted:
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             previous = {source['id'] for source in sources}
             changed = {source['id']: source for source in dialog.sources}
             self.face_sources = [changed.get(source['id'], source) for source in self.face_sources
@@ -883,8 +883,8 @@ class FeatureDialog(QDialog):
         try:
             for row in range(self.table.rowCount()):
                 self.table.item(row, 3).setText(str(self.height_value.value() / self.length_factor))
-                self.table.item(row, 3).setData(Qt.UserRole, None)
-                self.table.item(row, 3).setData(Qt.UserRole + 1, "individual")
+                self.table.item(row, 3).setData(Qt.ItemDataRole.UserRole, None)
+                self.table.item(row, 3).setData(Qt.ItemDataRole.UserRole + 1, "individual")
         finally:
             self._updating_coordinates = False
 
@@ -926,14 +926,14 @@ class FeatureDialog(QDialog):
                     conversion_pending = False
                     if col == 3 and self.kind.height_controls:
                         if shared:
-                            if item.data(Qt.UserRole) is None:
-                                item.setData(Qt.UserRole, item.text())
+                            if item.data(Qt.ItemDataRole.UserRole) is None:
+                                item.setData(Qt.ItemDataRole.UserRole, item.text())
                             item.setText(str(roofs[row]) if roofs is not None else "Calculated")
                         else:
                             mode = self.height_mode.currentData()
-                            value = item.data(Qt.UserRole)
+                            value = item.data(Qt.ItemDataRole.UserRole)
                             value = item.text() if value is None else value
-                            basis = item.data(Qt.UserRole + 1) or "individual"
+                            basis = item.data(Qt.ItemDataRole.UserRole + 1) or "individual"
                             if basis != mode:
                                 try:
                                     z = float(self.table.item(row, 2).text())
@@ -945,11 +945,11 @@ class FeatureDialog(QDialog):
                                     value = ""
                             item.setText(value)
                             if not conversion_pending:
-                                item.setData(Qt.UserRole, None)
-                                item.setData(Qt.UserRole + 1, mode)
+                                item.setData(Qt.ItemDataRole.UserRole, None)
+                                item.setData(Qt.ItemDataRole.UserRole + 1, mode)
                     disabled = (uniform_ground and row > 0) if col == 2 else shared or conversion_pending
-                    item.setFlags(Qt.ItemIsSelectable if disabled else
-                                  Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsEditable)
+                    item.setFlags(Qt.ItemFlag.ItemIsSelectable if disabled else
+                                  Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsEditable)
                     item.setToolTip("Enter ground Z before converting this height; the original value is retained"
                                     if conversion_pending else
                                     "Uses the first point's ground Z" if col == 2 and disabled else

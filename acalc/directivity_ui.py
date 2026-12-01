@@ -75,7 +75,7 @@ class DirectivityDialog(QDialog):
             toolbar.addWidget(button)
         toolbar.addStretch()
         layout.addLayout(toolbar)
-        split = QSplitter(Qt.Horizontal)
+        split = QSplitter(Qt.Orientation.Horizontal)
         fields = QWidget()
         form = QFormLayout(fields)
         self.name = QLineEdit(record["name"] if record else "")
@@ -120,7 +120,7 @@ class DirectivityDialog(QDialog):
         self.table.verticalHeader().setDefaultSectionSize(29)
         self.table.horizontalHeader().setMinimumSectionSize(65)
         self.table.horizontalHeader().setDefaultSectionSize(83)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setMinimumHeight(185)
         self.table.paste_rejected.connect(self.show_error)
         layout.addWidget(self.table, 2)
@@ -141,8 +141,8 @@ class DirectivityDialog(QDialog):
         self.error = wrapped_label("")
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Save).setText("Save to local library")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Save to local library")
         buttons.accepted.connect(self.validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -286,7 +286,7 @@ class DirectivityDialog(QDialog):
             self.show_error("Select a frequency column. Keep at least one frequency.")
             return
         if QMessageBox.question(self, "Remove frequency", f"Remove {self.frequencies[column-2]:g} Hz and its values?",
-                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
             del self.frequencies[column-2]
             self.table.removeColumn(column)
             self.data_changed()
@@ -305,7 +305,7 @@ class DirectivityDialog(QDialog):
 
     def use_template(self):
         dialog = DirectivityTemplateDialog(self, self._definition["generator"], input_unit=self.input_unit)
-        if dialog.exec() == QDialog.Accepted and dialog.value:
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.value:
             notes = self.notes.toPlainText().strip()
             if notes and notes != dialog.value["notes"]:
                 dialog.value["notes"] = notes + "\n\n" + dialog.value["notes"]
@@ -367,12 +367,12 @@ class DirectivityPage(QWidget):
         layout.addWidget(wrapped_label("Model local directionality library · shared by all variants"))
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Name", "Values"])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().hide()
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.cellDoubleClicked.connect(lambda *args: controller.run(controller.edit_directivity))
         self.table.itemSelectionChanged.connect(self.selection_changed)
         layout.addWidget(self.table, 1)
@@ -393,7 +393,7 @@ class DirectivityPage(QWidget):
 
     def selected_id(self):
         item = self.table.item(self.table.currentRow(), 0)
-        return item.data(Qt.UserRole) if item else None
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
 
     def refresh(self, preferred=None):
         selected = preferred or self.selected_id()
@@ -404,7 +404,7 @@ class DirectivityPage(QWidget):
         chosen = 0
         for i, record in enumerate(records):
             item = QTableWidgetItem(record["name"])
-            item.setData(Qt.UserRole, record["directivity_id"])
+            item.setData(Qt.ItemDataRole.UserRole, record["directivity_id"])
             self.table.setItem(i, 0, item)
             self.table.setItem(i, 1, QTableWidgetItem(f'{len(record["definition"]["directions"])} × {len(record["definition"]["frequencies_hz"])}'))
             if record["directivity_id"] == selected:

@@ -79,7 +79,7 @@ class FakeClient:
 class ApiConnectionsTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
-        self.settings = QSettings(self.directory.name + "/apis.ini", QSettings.IniFormat)
+        self.settings = QSettings(self.directory.name + "/apis.ini", QSettings.Format.IniFormat)
         self.store = ApiConnectionStore(self.settings)
         self.pages = []
 
@@ -108,7 +108,7 @@ class ApiConnectionsTests(unittest.TestCase):
         self.assertEqual(available_engines(self.store), ())
         first = self.add_connection("Local", discovered=True)
         second = self.add_connection("Remote", "https://engine.example.test/service/", discovered=True)
-        reloaded = ApiConnectionStore(QSettings(self.directory.name + "/apis.ini", QSettings.IniFormat))
+        reloaded = ApiConnectionStore(QSettings(self.directory.name + "/apis.ini", QSettings.Format.IniFormat))
         engines = available_engines(reloaded)
         self.assertEqual(len(engines), 2)
         self.assertIn("Local — ISO 9613-2:2024 — test_engine 0.1", [e.name for e in engines])

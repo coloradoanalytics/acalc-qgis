@@ -36,8 +36,8 @@ class FacePointSourceEditorTests(ModelFixture):
         density = self.store.add_spectrum('Panel density', spectrum_definition('sound_power', [75] * 8, power_basis='per_square_metre'))
         self.store.add_spectrum('Line density', spectrum_definition('sound_power', [75] * 8, power_basis='per_metre'))
         editor = self.editor()
-        QTest.mouseClick(editor.add_button, Qt.LeftButton)
-        QTest.mouseClick(editor.add_point_button, Qt.LeftButton)
+        QTest.mouseClick(editor.add_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(editor.add_point_button, Qt.MouseButton.LeftButton)
         area_combo, point_combo = (editor.table.cellWidget(row, 5) for row in (0, 1))
         self.assertGreater(area_combo.findData(density), 0)
         self.assertEqual(point_combo.findData(density), -1)
@@ -58,7 +58,7 @@ class FacePointSourceEditorTests(ModelFixture):
         editor.table.cellWidget(1, 6).setValue(.75)
         self.assertIn('Total source sound power', editor.spectrum_status.text())
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted, editor.error.text())
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted, editor.error.text())
         self.assertEqual(read_face_sources(json.dumps(editor.sources)), editor.sources)
         area, point = editor.sources
         self.assertNotIn('type', area)
@@ -77,17 +77,17 @@ class FacePointSourceEditorTests(ModelFixture):
         editor = self.editor([original])
         self.assertEqual(editor.table.cellWidget(0, 5).currentText(), 'Unavailable spectrum')
         editor.validate()
-        self.assertNotEqual(editor.result(), QDialog.Accepted)
+        self.assertNotEqual(editor.result(), QDialog.DialogCode.Accepted)
         self.assertIn('total sound power', editor.error.text())
         editor.table.cellWidget(0, 5).setCurrentIndex(0)
         editor.table.cellWidget(0, 1).setValue(11)
         self.assertEqual(editor.face_preview.invalid_rows, {0})
         editor.validate()
-        self.assertNotEqual(editor.result(), QDialog.Accepted)
+        self.assertNotEqual(editor.result(), QDialog.DialogCode.Accepted)
         editor.table.cellWidget(0, 1).setValue(10)
         self.assertFalse(editor.face_preview.invalid_rows)
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted, editor.error.text())
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted, editor.error.text())
         self.assertEqual(original['spectrum_id'], density)
         self.assertEqual(original['x_m'], 2)
 
@@ -106,14 +106,14 @@ class FacePointSourceEditorTests(ModelFixture):
             start = view.face_to_screen(source['x_m'], source['y_m'])
             scale = view._transform()[1]
             end = start + QPointF(dx * scale, dy * scale)
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseButtonPress, start,
-                                                     Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseMove, end,
-                                                     Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseButtonPress, start,
+                                                     Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseMove, end,
+                                                     Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
             if cancel:
-                QTest.keyClick(view, Qt.Key_Escape)
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseButtonRelease, end,
-                                                     Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
+                QTest.keyClick(view, Qt.Key.Key_Escape)
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseButtonRelease, end,
+                                                     Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
             APP.processEvents()
 
         drag(1.234, -.567)
@@ -127,7 +127,7 @@ class FacePointSourceEditorTests(ModelFixture):
         APP.processEvents()
         self.assertEqual(view.selected_row, 1)
         self.assertIn('Drag the marker', editor.preview_status.text())
-        QTest.mouseClick(editor.remove_button, Qt.LeftButton)
+        QTest.mouseClick(editor.remove_button, Qt.MouseButton.LeftButton)
         self.assertEqual(len(view.sources), 1)
         self.assertEqual(editor.draft_source(0), area)
         self.assertEqual(point['x_m'], 2)
@@ -150,8 +150,8 @@ class FacePointSourceEditorTests(ModelFixture):
         mounting.setCurrentIndex(mounting.findData('standoff'))
         self.assertAlmostEqual(editor.draft_source(0)['distance_m'], .9144)
         roof = self.editor(face_id='roof')
-        QTest.mouseClick(roof.add_point_button, Qt.LeftButton)
-        QTest.mouseClick(roof.add_button, Qt.LeftButton)
+        QTest.mouseClick(roof.add_point_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(roof.add_button, Qt.MouseButton.LeftButton)
         self.assertEqual([roof.draft_source(row)['frame'] for row in (0, 1)], ['building_local'] * 2)
         roof.validate()
-        self.assertEqual(roof.result(), QDialog.Accepted, roof.error.text())
+        self.assertEqual(roof.result(), QDialog.DialogCode.Accepted, roof.error.text())

@@ -160,7 +160,7 @@ class OsmImportDialogTests(ModelFixture):
         self.assertIsNone(dialog.report)
         self.assertFalse(dialog.import_button.isEnabled())
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         with patch.object(dialog.download, "start"), patch.object(dialog.download, "cancel") as cancel:
             dialog.start_download()
             cancel.reset_mock()
@@ -202,7 +202,7 @@ class OsmImportDialogTests(ModelFixture):
         self.assertTrue(all(f["height_mode"] == "average" for f in layer.getFeatures()))
         self.assertEqual(self.store.variants(), variants_before)
         self.assertIn("Copy saved", plugin.dock.status.text())
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.assertEqual(destroyed, [True])
 
     def test_controller_reopens_preview_after_write_failure_and_can_retry(self):
@@ -244,7 +244,7 @@ class OsmImportDialogTests(ModelFixture):
         with patch.object(OsmImportDialog, "exec", cancel):
             plugin.import_osm_buildings()
         self.assertEqual(self.store.layers(), [])
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.assertEqual(destroyed, [True])
 
     def test_controller_rejects_closed_or_switched_model_after_drawing_extent(self):
@@ -270,7 +270,7 @@ class OsmImportDialogTests(ModelFixture):
                     plugin.import_osm_buildings()
                 self.assertEqual(self.store.layers(), [])
                 self.assertEqual(other.layers(), [])
-                APP.sendPostedEvents(None, QEvent.DeferredDelete)
+                APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
                 self.assertEqual(destroyed, [True])
 
     def test_controller_rejects_calculation_started_while_drawing_extent(self):
@@ -295,7 +295,7 @@ class FakeReply(QObject):
     readyRead = pyqtSignal()
     finished = pyqtSignal()
 
-    def __init__(self, status=200, error=QNetworkReply.NoError):
+    def __init__(self, status=200, error=QNetworkReply.NetworkError.NoError):
         super().__init__()
         self.status, self.code = status, error
         self.pending = b""
@@ -304,7 +304,7 @@ class FakeReply(QObject):
 
     def setReadBufferSize(self, size): self.buffer_size = size
     def attribute(self, key):
-        assert key == QNetworkRequest.HttpStatusCodeAttribute
+        assert key == QNetworkRequest.Attribute.HttpStatusCodeAttribute
         return self.status
     def error(self): return self.code
     def errorString(self): return "Connection failed"
@@ -343,7 +343,7 @@ class OsmDownloadTests(unittest.TestCase):
         downloader.start(self.bbox)
         request, body = post.call_args.args
         self.assertEqual(request.url().scheme(), "https")
-        self.assertEqual(request.header(QNetworkRequest.ContentTypeHeader), "application/x-www-form-urlencoded")
+        self.assertEqual(request.header(QNetworkRequest.KnownHeaders.ContentTypeHeader), "application/x-www-form-urlencoded")
         self.assertTrue(bytes(body).startswith(b"data="))
         self.assertIn(b"40%2C-105%2C40.01%2C-104.99", bytes(body))
         self.assertEqual(downloader._timer.interval(), 90000)
@@ -357,10 +357,10 @@ class OsmDownloadTests(unittest.TestCase):
         self.assertTrue(reply.deleted)
 
     def test_http_errors_malformed_json_and_connection_failure_are_reported(self):
-        cases = [(429, QNetworkReply.NoError, b'{}', "HTTP 429"),
-                 (504, QNetworkReply.NoError, b'{}', "HTTP 504"),
-                 (200, QNetworkReply.NoError, b'<html>busy</html>', "invalid response"),
-                 (None, QNetworkReply.ConnectionRefusedError, b'', "Connection failed")]
+        cases = [(429, QNetworkReply.NetworkError.NoError, b'{}', "HTTP 429"),
+                 (504, QNetworkReply.NetworkError.NoError, b'{}', "HTTP 504"),
+                 (200, QNetworkReply.NetworkError.NoError, b'<html>busy</html>', "invalid response"),
+                 (None, QNetworkReply.NetworkError.ConnectionRefusedError, b'', "Connection failed")]
         for status, error, data, expected in cases:
             with self.subTest(expected=expected):
                 reply = FakeReply(status, error)

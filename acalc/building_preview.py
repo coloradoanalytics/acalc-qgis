@@ -104,9 +104,9 @@ class BuildingPreview(QWidget):
     def __init__(self, parent=None, *, face_selection_enabled=True):
         super().__init__(parent)
         self.setMinimumSize(280, 280)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setFocusPolicy(Qt.StrongFocus)
-        self.setCursor(Qt.OpenHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setAccessibleName("Interactive 3D building preview")
         self.face_selection_enabled = face_selection_enabled
         self.setAccessibleDescription(
@@ -282,7 +282,7 @@ class BuildingPreview(QWidget):
             if sum(normal[i] * camera[2][i] for i in range(3)) <= 0:
                 continue
             screen = QPolygonF([self._project(p, camera, scale, origin)[0] for p in polygon])
-            if screen.containsPoint(QPointF(position), Qt.OddEvenFill):
+            if screen.containsPoint(QPointF(position), Qt.FillRule.OddEvenFill):
                 selected = face_id
         return selected
 
@@ -298,7 +298,7 @@ class BuildingPreview(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         gradient = QLinearGradient(bounds.topLeft(), bounds.bottomLeft())
         gradient.setColorAt(0.0, QColor("#f6f8fb"))
@@ -309,7 +309,7 @@ class BuildingPreview(QWidget):
         painter.setClipRect(bounds.adjusted(1, 1, -1, -1))
         if not self.vertices:
             painter.setPen(QColor("#627286"))
-            painter.drawText(bounds.adjusted(30, 35, -30, -35), Qt.AlignCenter | Qt.TextWordWrap, self.message)
+            painter.drawText(bounds.adjusted(30, 35, -30, -35), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self.message)
             return
         camera, scale, origin = self._projection()
         projected = [self._project(point, camera, scale, origin) for point in self._local_vertices]
@@ -339,7 +339,7 @@ class BuildingPreview(QWidget):
             painter.save()
             clip = QPainterPath()
             clip.addPolygon(QPolygonF(screen_points))
-            painter.setClipPath(clip, Qt.IntersectClip)
+            painter.setClipPath(clip, Qt.ClipOperation.IntersectClip)
             for source, rectangle in self.source_polygons:
                 if source["face"] == face_id and len(rectangle) > 1:
                     screen = QPolygonF([self._project(p, camera, scale, origin)[0] for p in rectangle])
@@ -371,7 +371,7 @@ class BuildingPreview(QWidget):
             depth = sum(normal[i] * (polygon[0][i] - point[i]) for i in range(3)) / denominator
             if depth > _EPSILON:
                 boundary = QPolygonF([self._project(p, camera, scale, origin)[0] for p in polygon])
-                if boundary.containsPoint(screen, Qt.OddEvenFill):
+                if boundary.containsPoint(screen, Qt.FillRule.OddEvenFill):
                     return False
         return True
 
@@ -382,7 +382,7 @@ class BuildingPreview(QWidget):
             screen = self._project(geometry[0], camera, scale, origin)[0]
             anchor = source_polygon(dict(source, distance_m=0, mounting='surface'), self.faces, len(self.vertices) // 2)[0]
             if source['distance_m'] and self._point_visible(anchor, camera, scale, origin):
-                painter.setPen(QPen(QColor('#9d4b0d'), 1, Qt.DashLine))
+                painter.setPen(QPen(QColor('#9d4b0d'), 1, Qt.PenStyle.DashLine))
                 painter.drawLine(self._project(anchor, camera, scale, origin)[0], screen)
             painter.setBrush(QColor('#f6a343'))
             painter.setPen(QPen(QColor('#9d4b0d'), 1.5))
@@ -456,7 +456,7 @@ class BuildingPreview(QWidget):
         index = self.selected_vertex
         count = len(self.vertices) // 2
         bottom, top = projected[index][0], projected[index + count][0]
-        painter.setPen(QPen(QColor("#d78032"), 2.0, Qt.DashLine))
+        painter.setPen(QPen(QColor("#d78032"), 2.0, Qt.PenStyle.DashLine))
         painter.drawLine(bottom, top)
         painter.setPen(QPen(QColor("#ffffff"), 1.6))
         painter.setBrush(QColor("#d78032"))
@@ -467,7 +467,7 @@ class BuildingPreview(QWidget):
 
     def _draw_axes(self, painter, camera):
         origin = QPointF(self.width() - 51, self.height() - 51)
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(246, 248, 251, 225))
         painter.drawEllipse(origin, 37, 37)
         for axis in sorted(range(3), key=lambda i: camera[2][i]):
@@ -477,17 +477,17 @@ class BuildingPreview(QWidget):
             painter.setPen(QPen(color, 1.8))
             painter.drawLine(origin, end)
             # Projected X/Y give grid east/north; Z remains the vertical axis.
-            painter.drawText(QRectF(label.x() - 7, label.y() - 9, 14, 18), Qt.AlignCenter, "ENZ"[axis])
+            painter.drawText(QRectF(label.x() - 7, label.y() - 9, 14, 18), Qt.AlignmentFlag.AlignCenter, "ENZ"[axis])
 
     def mousePressEvent(self, event):
-        if event.button() in (Qt.LeftButton, Qt.MiddleButton) and self.vertices:
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton) and self.vertices:
             self._drag_button = event.button()
-            self._panning = event.button() == Qt.MiddleButton or bool(event.modifiers() & Qt.ShiftModifier)
+            self._panning = event.button() == Qt.MouseButton.MiddleButton or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             self._drag_position = event.pos()
             self._press_position = event.pos()
             self._dragged = False
-            self.setCursor(Qt.ClosedHandCursor)
-            self.setFocus(Qt.MouseFocusReason)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
             event.accept()
             return
         super().mousePressEvent(event)
@@ -517,7 +517,7 @@ class BuildingPreview(QWidget):
             self._press_position = None
             self._drag_position = None
             self._drag_button = None
-            self.setCursor(Qt.OpenHandCursor)
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -532,27 +532,27 @@ class BuildingPreview(QWidget):
         super().wheelEvent(event)
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             self._drag_position = None
             self._press_position = None
             self._drag_button = None
-            self.setCursor(Qt.OpenHandCursor)
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.reset_view()
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
 
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key_Home, Qt.Key_R):
+        if event.key() in (Qt.Key.Key_Home, Qt.Key.Key_R):
             self.reset_view()
-        elif event.key() in (Qt.Key_Plus, Qt.Key_Equal):
+        elif event.key() in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
             self.zoom = min(12.0, self.zoom * 1.15)
-        elif event.key() == Qt.Key_Minus:
+        elif event.key() == Qt.Key.Key_Minus:
             self.zoom = max(0.15, self.zoom / 1.15)
-        elif event.key() in (Qt.Key_Left, Qt.Key_Right):
-            self.azimuth = (self.azimuth + (5 if event.key() == Qt.Key_Left else -5)) % 360
-        elif event.key() in (Qt.Key_Up, Qt.Key_Down):
-            self.elevation = max(-85.0, min(85.0, self.elevation + (5 if event.key() == Qt.Key_Up else -5)))
+        elif event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+            self.azimuth = (self.azimuth + (5 if event.key() == Qt.Key.Key_Left else -5)) % 360
+        elif event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            self.elevation = max(-85.0, min(85.0, self.elevation + (5 if event.key() == Qt.Key.Key_Up else -5)))
         else:
             super().keyPressEvent(event)
             return

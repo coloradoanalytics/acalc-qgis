@@ -30,7 +30,7 @@ class BarrierHeightTests(ModelFixture):
 
     def saved(self, dialog):
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         return vertex_rows(dialog.geometry, KIND)
 
     def test_modes_nominal_height_and_point_edits(self):
@@ -43,7 +43,7 @@ class BarrierHeightTests(ModelFixture):
         self.assertEqual([r[4] for r in self.saved(d)], [8, 9])
         self.mode(d, 'average')
         self.assertTrue(d.height_value.isEnabled())
-        self.assertFalse(d.table.item(0, 3).flags() & Qt.ItemIsEditable)
+        self.assertFalse(d.table.item(0, 3).flags() & Qt.ItemFlag.ItemIsEditable)
         self.assertEqual([r[3] + r[4] for r in self.saved(d)], [20, 20])
         self.mode(d, 'individual')
         self.assertEqual([r[4] for r in self.saved(d)], [8, 9])
@@ -68,7 +68,7 @@ class BarrierHeightTests(ModelFixture):
             if mode == 'absolute_individual':
                 d.table.item(0, 3).setText('9')
             d.validate()
-            self.assertEqual(d.result(), QDialog.Rejected)
+            self.assertEqual(d.result(), QDialog.DialogCode.Rejected)
             self.assertIn('below', d.error.text())
 
     def test_roundtrip_and_ground_edit(self):

@@ -168,7 +168,7 @@ class OsmRasterImportTests(ModelFixture):
 
         def select(picker):
             seen.extend(picker.raster.itemData(i) for i in range(picker.raster.count()))
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
 
         with patch.object(RasterSelectionDialog, "exec", select):
             dialog.raster_button.click()
@@ -176,14 +176,14 @@ class OsmRasterImportTests(ModelFixture):
         self.assertEqual((dialog.options().raster_path, dialog.options().raster_band), (saved_path, 2))
         self.assertIn("Saved survey", dialog.raster_label.text())
         chosen = dict(dialog.raster_record)
-        with patch.object(RasterSelectionDialog, "exec", return_value=QDialog.Rejected):
+        with patch.object(RasterSelectionDialog, "exec", return_value=QDialog.DialogCode.Rejected):
             dialog.raster_button.click()
         self.assertEqual(dialog.raster_record, chosen)
 
         def select_loaded(picker):
             index = next(i for i in range(picker.raster.count()) if picker.raster.itemData(i)["path"] == loaded_path)
             picker.raster.setCurrentIndex(index)
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
 
         with patch.object(RasterSelectionDialog, "exec", select_loaded):
             dialog.raster_button.click()
@@ -208,20 +208,20 @@ class OsmRasterImportTests(ModelFixture):
         with self.assertRaisesRegex(ModelError, "raster"):
             dialog.options()
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         self.assertIn("raster", dialog.error.text())
 
         def reject_empty(picker):
             self.assertEqual(picker.raster.count(), 0)
-            self.assertFalse(picker.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok).isEnabled())
-            return QDialog.Rejected
+            self.assertFalse(picker.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).isEnabled())
+            return QDialog.DialogCode.Rejected
 
         with patch.object(RasterSelectionDialog, "exec", reject_empty):
             dialog.raster_button.click()
         self.assertIsNone(dialog.raster_record)
         dialog.ground_mode.setCurrentIndex(dialog.ground_mode.findData("constant"))
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
         self.assertEqual(self.store.layers(), [])
 
     def test_controller_retries_failed_sampling_on_same_preview_without_redownload(self):
@@ -246,7 +246,7 @@ class OsmRasterImportTests(ModelFixture):
             dialog.raster_record = {"name": "Survey", "path": good_path if attempts else bad_path, "band": 1}
             attempts.append(dialog)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             return dialog.result()
 
         with patch.object(OsmImportDialog, "exec", accept), patch("acalc.osm_download.OsmDownload.start") as download:

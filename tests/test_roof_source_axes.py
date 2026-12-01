@@ -81,7 +81,7 @@ class RoofSourceAxesTests(ModelFixture):
         self.assertEqual(editor.draft_source(0)['frame'], 'building_local')
         self.assertFalse(editor.face_preview.invalid_rows)
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted, editor.error.text())
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted, editor.error.text())
         saved = read_face_sources(editor.sources)
         reopened = FaceSourcesDialog(None, 'roof', faces, 4, saved, [])
         self.addCleanup(reopened.close)
@@ -93,7 +93,7 @@ class RoofSourceAxesTests(ModelFixture):
         faces = faces_from_rows(self.rows(), 1)
         editor = FaceSourcesDialog(None, 'roof', faces, 4, [], [])
         self.addCleanup(editor.close)
-        QTest.mouseClick(editor.add_button, Qt.LeftButton)
+        QTest.mouseClick(editor.add_button, Qt.MouseButton.LeftButton)
         self.assertEqual(editor.draft_source(0)['frame'], 'building_local')
         for source in (rectangle(frame='roof_top_edge'), rectangle('roof', frame=None),
                        rectangle('roof', frame='unknown')):

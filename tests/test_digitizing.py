@@ -35,15 +35,15 @@ class DigitizingTests(ModelFixture):
         if self.plugin.dock:
             self.plugin.unload()
         # processEvents alone does not deliver DeferredDelete outside exec().
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.canvas.unsetMapTool(self.pan)
         self.pan.deleteLater()
         if self.iface.cad is not None:
             self.iface.cad.deleteLater()
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.iface.window.close()
         self.iface.window.deleteLater()
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         APP.processEvents()
         super().tearDown()
 
@@ -64,10 +64,10 @@ class DigitizingTests(ModelFixture):
         APP.processEvents()
         return layer
 
-    def click(self, x, y, button=Qt.LeftButton):
+    def click(self, x, y, button=Qt.MouseButton.LeftButton):
         point = self.transform.transform(QgsPointXY(x, y))
         pixel = self.canvas.getCoordinateTransform().transform(point)
-        QTest.mouseClick(self.canvas.viewport(), button, Qt.NoModifier, QPoint(round(pixel.x()), round(pixel.y())))
+        QTest.mouseClick(self.canvas.viewport(), button, Qt.KeyboardModifier.NoModifier, QPoint(round(pixel.x()), round(pixel.y())))
 
     def draw(self, kind):
         self.click(499980, 4399980)
@@ -76,7 +76,7 @@ class DigitizingTests(ModelFixture):
             self.click(500020, 4400020)
             if kind.geometry == "Polygon":
                 self.click(499980, 4400020)
-            self.click(499980, 4400020, Qt.RightButton)
+            self.click(499980, 4400020, Qt.MouseButton.RightButton)
 
     def test_all_layer_types_use_acalc_dialog_and_add_one_undoable_feature(self):
         for kind in LAYER_TYPES.values():
@@ -155,7 +155,7 @@ class DigitizingTests(ModelFixture):
 
         def reject(dialog):
             opened.append(dialog.name.text())
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
 
         with patch.object(FeatureDialog, "exec", reject):
             self.draw(LAYER_TYPES["point_receiver"])
@@ -192,7 +192,7 @@ class DigitizingTests(ModelFixture):
         self.plugin.draw_feature()
         with patch.object(FeatureDialog, "exec") as dialog:
             self.click(499980, 4399980)
-            QTest.keyClick(self.canvas, Qt.Key_Escape)
+            QTest.keyClick(self.canvas, Qt.Key.Key_Escape)
             APP.processEvents()
             dialog.assert_not_called()
             self.assertEqual(layer.featureCount(), 0)

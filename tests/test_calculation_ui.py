@@ -94,7 +94,7 @@ class CalculationUITests(ModelFixture):
         self.assertFalse(hasattr(page, "api_settings_button"))
         self.assertFalse(hasattr(page, "export_button"))
         self.assertTrue(dock.export_model_button.isEnabled())
-        with patch.object(ExportDialog, "exec_", return_value=0) as opened:
+        with patch.object(ExportDialog, "exec", return_value=0) as opened:
             dock.export_model_button.click()
         opened.assert_called_once()
         dock.set_calculating(True)
@@ -227,7 +227,7 @@ class CalculationUITests(ModelFixture):
         self.assertFalse(dialog.settings_editor.ground_method.isEnabled())
         self.assertEqual(dialog.settings_editor.settings()["area_absolute_tolerance"], 0)
         self.assertFalse(dialog.settings_editor.numerical_fields["area_absolute_tolerance"].isEnabled())
-        self.assertEqual(dialog.table.editTriggers(), QAbstractItemView.NoEditTriggers)
+        self.assertEqual(dialog.table.editTriggers(), QAbstractItemView.EditTrigger.NoEditTriggers)
         with patch.object(self.plugin, "start_back_calculation", return_value=True) as start:
             dialog.evaluate()
         self.assertEqual(start.call_args.args[0], self.config_id)
@@ -344,7 +344,7 @@ class CalculationUITests(ModelFixture):
         add_feature(layer, LAYER_TYPES["measurement"])
         settings = dict(default_settings(), temperature_c=23, pruning_strategy="dba")
         original = self.store.calculation()
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Cancel), \
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Cancel), \
                 patch.object(self.plugin.engine_runner, "start_relationships") as start:
             self.assertFalse(self.plugin.start_back_calculation(self.config_id, settings, self.engine_id))
         start.assert_not_called()
@@ -357,7 +357,7 @@ class CalculationUITests(ModelFixture):
             self.assertEqual(kwargs["engine_id"], self.engine_id)
             raise ModelError("Fixture failure")
 
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Save), \
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Save), \
                 patch.object(self.plugin.engine_runner, "start_relationships", side_effect=fail_start):
             with self.assertRaisesRegex(ModelError, "Fixture failure"):
                 self.plugin.start_back_calculation(self.config_id, settings, self.engine_id)
@@ -447,7 +447,7 @@ class CalculationUITests(ModelFixture):
         self.plugin.reload_layers()
         layer = self.plugin.layers[record["layer_id"]]
         add_feature(layer, LAYER_TYPES["point_receiver"])
-        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.Cancel), \
+        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Cancel), \
                 patch.object(self.plugin.engine_runner, 'start_batch') as start:
             self.assertFalse(self.plugin.calculate())
         start.assert_not_called()
@@ -463,7 +463,7 @@ class CalculationUITests(ModelFixture):
             self.plugin.engine_runner.busyChanged.emit(True)
 
         with patch.object(self.plugin.engine_runner, "start_batch", side_effect=started), \
-                patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.Save) as question:
+                patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Save) as question:
             self.assertTrue(self.plugin.calculate(validate=True))
             question.assert_called_once()
             self.assertIn(layer.name(), question.call_args.args[2])
@@ -500,7 +500,7 @@ class CalculationUITests(ModelFixture):
                     names = [row[0] for row in db.execute(f'SELECT name FROM "{record["table_name"]}"')]
                 self.assertEqual(names, [layer.name() + ' receiver'])
 
-        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.Save) as question, \
+        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Save) as question, \
                 patch.object(self.plugin.engine_runner, 'start_batch', side_effect=check_saved_before_start) as start:
             self.assertTrue(self.plugin.calculate())
         question.assert_called_once()
@@ -509,7 +509,7 @@ class CalculationUITests(ModelFixture):
         for layer in layers:
             self.assertIn(layer.name(), question.call_args.args[2])
         self.assertNotIn(unrelated.name(), question.call_args.args[2])
-        self.assertEqual(question.call_args.args[3:], (QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Save))
+        self.assertEqual(question.call_args.args[3:], (QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save))
         start.assert_called_once()
         self.assertTrue(unrelated.isModified())
         self.assertTrue(unrelated.isEditable())
@@ -523,7 +523,7 @@ class CalculationUITests(ModelFixture):
         QgsProject.instance().addMapLayer(duplicate)
         self.assertFalse(duplicate.customProperty('acalc/feature_type'))
         feature = add_feature(duplicate, LAYER_TYPES['point_receiver'], '')
-        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.Save), \
+        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Save), \
                 patch.object(self.plugin.engine_runner, 'start_batch') as start:
             with self.assertRaisesRegex(ModelError, 'Duplicate receivers'):
                 self.plugin.calculate()
@@ -545,7 +545,7 @@ class CalculationUITests(ModelFixture):
         settings = default_settings()
         settings['temperature_c'] = 24
         original = self.store.calculation()
-        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.Save), \
+        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Save), \
                 patch.object(layer, 'commitChanges', return_value=False), \
                 patch.object(layer, 'commitErrors', return_value=['Provider rejected the write']), \
                 patch.object(self.plugin.engine_runner, 'start_batch') as start:
@@ -575,7 +575,7 @@ class CalculationUITests(ModelFixture):
         page = self.plugin.dock.results_page
         page.refresh(self.config_id)
         self.assertEqual(page.table.rowCount(), 1)
-        self.assertEqual(page.table.item(0, 0).data(Qt.UserRole), (layer_id, object_id))
+        self.assertEqual(page.table.item(0, 0).data(Qt.ItemDataRole.UserRole), (layer_id, object_id))
         self.assertEqual(page.table.item(0, 1).text(), "50.0")
         self.assertEqual(page.table.item(0, 2).text(), "10.0")
         self.assertEqual(page.table.item(0, 9).text(), "−∞")

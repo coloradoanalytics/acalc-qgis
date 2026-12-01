@@ -82,7 +82,7 @@ class MeasurementResultTests(unittest.TestCase):
             page = dialog.receiver_results
             table = page.table
             self.assertEqual(dialog.tabs.tabText(dialog.tabs.indexOf(page)), "Measured vs calculated")
-            self.assertEqual(table.editTriggers(), QAbstractItemView.NoEditTriggers)
+            self.assertEqual(table.editTriggers(), QAbstractItemView.EditTrigger.NoEditTriggers)
             self.assertEqual([table.item(row, 0).text() for row in range(3)],
                              ["Measured", "Calculated", "Calculated − measured"])
             self.assertEqual([table.item(1, col).text() for col in range(2, 10)], ["42.0"] * 8)

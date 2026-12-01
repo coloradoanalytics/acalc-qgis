@@ -57,20 +57,20 @@ class RasterTerrainDialog(QDialog):
         layout = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         content = QWidget()
         body = QVBoxLayout(content)
         body.setContentsMargins(0, 0, 8, 0)
         scroll.setWidget(content)
         layout.addWidget(scroll, 1)
         source = QLabel(record['path'])
-        source.setTextFormat(Qt.PlainText)
+        source.setTextFormat(Qt.TextFormat.PlainText)
         source.setWordWrap(True)
         body.addWidget(source)
         self.inputs = QWidget()
         form = QFormLayout(self.inputs)
-        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         base = record['name'] + ' terrain'
         names = {layer['name'] for layer in store.layers() + store.layers(archived=True)}
         name, number = base, 2
@@ -103,23 +103,23 @@ class RasterTerrainDialog(QDialog):
         body.addWidget(hint)
         body.addStretch()
         self.status = QLabel()
-        self.status.setTextFormat(Qt.PlainText)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.hide()
         layout.addWidget(self.progress)
-        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.buttons.button(QDialogButtonBox.Ok).setText("Generate terrain")
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Generate terrain")
         self.buttons.accepted.connect(self.start_generation)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.extent.isValid())
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.extent.isValid())
         self.extent.validationChanged.connect(self.update_generate_enabled)
 
     def update_generate_enabled(self, *args):
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.extent.isValid() and self.worker is None)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.extent.isValid() and self.worker is None)
 
     def exec(self):
         """Wait for accept/reject, not for the temporary hide used by drawing.
@@ -130,7 +130,7 @@ class RasterTerrainDialog(QDialog):
         only finished/destroyed ends the wait. A hidden window is not modal.
         """
         loop = QEventLoop()
-        result = QDialog.Rejected
+        result = QDialog.DialogCode.Rejected
 
         def finished(value):
             nonlocal result
@@ -139,7 +139,7 @@ class RasterTerrainDialog(QDialog):
 
         self.finished.connect(finished)
         self.destroyed.connect(loop.quit)
-        self.setWindowModality(Qt.ApplicationModal)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.show()
         try:
             loop.exec()
@@ -167,7 +167,7 @@ class RasterTerrainDialog(QDialog):
             self.hide()
             self.canvas.window().raise_()
             self.canvas.window().activateWindow()
-            self.canvas.setFocus(Qt.OtherFocusReason)
+            self.canvas.setFocus(Qt.FocusReason.OtherFocusReason)
         else:
             self._draw_tool = self._drawing_previous_tool = None
             self.show()
@@ -212,7 +212,7 @@ class RasterTerrainDialog(QDialog):
             self.status.setText(str(error))
             return
         self.inputs.setEnabled(False)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(False)
         self.status.setText("Reading elevation raster…")
         self.progress.show()
         self.cancelling = False
@@ -225,7 +225,7 @@ class RasterTerrainDialog(QDialog):
         worker, self.worker = self.worker, None
         self.progress.hide()
         self.inputs.setEnabled(True)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(True)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(True)
         worker.deleteLater()
         if self.cancelling:
             super().reject()

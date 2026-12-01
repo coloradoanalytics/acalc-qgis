@@ -47,14 +47,14 @@ class PropertiesTests(ModelFixture):
 
         def delete(dialog):
             dialog.name.setText("Unapplied name")
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.No) as question:
-                QTest.mouseClick(dialog.delete_button, Qt.LeftButton)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as question:
+                QTest.mouseClick(dialog.delete_button, Qt.MouseButton.LeftButton)
                 self.assertIn("Original", question.call_args.args[2])
                 self.assertIs(question.call_args.args[0], dialog)
                 self.assertFalse(layer.isEditable())
                 self.assertEqual(layer.featureCount(), 2)
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes), patch.object(dialog, "reject", wraps=dialog.reject) as reject:
-                QTest.mouseClick(dialog.delete_button, Qt.LeftButton)
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes), patch.object(dialog, "reject", wraps=dialog.reject) as reject:
+                QTest.mouseClick(dialog.delete_button, Qt.MouseButton.LeftButton)
                 reject.assert_called_once()
             return dialog.result()
 
@@ -73,7 +73,7 @@ class PropertiesTests(ModelFixture):
             opened.append(dialog.name.text())
             if len(opened) == 1:
                 dialog.name.setText("Unapplied name")
-                QTest.mouseClick(dialog.duplicate_button, Qt.LeftButton)
+                QTest.mouseClick(dialog.duplicate_button, Qt.MouseButton.LeftButton)
             else:
                 self.assertEqual(layer.featureCount(), 3)
                 copy = next(layer.getSelectedFeatures())
@@ -106,8 +106,8 @@ class PropertiesTests(ModelFixture):
                 def navigate(dialog):
                     self.assertEqual(dialog.go_to_button.text(), "Go to " + LAYER_TYPES[key].singular)
                     dialog.name.setText("Located object")
-                    QTest.mouseClick(dialog.go_to_button, Qt.LeftButton)
-                    self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                    QTest.mouseClick(dialog.go_to_button, Qt.MouseButton.LeftButton)
+                    self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                     return dialog.result()
 
                 with patch.object(FeatureDialog, "exec", navigate), patch.object(self.iface.canvas, "zoomToSelected") as zoom:
@@ -131,7 +131,7 @@ class PropertiesTests(ModelFixture):
                         dialog.tabs.setCurrentIndex(min(1, dialog.tabs.count() - 1))
                         selected_tab.append(dialog.tabs.currentIndex())
                         dialog.name.setText("Edited first")
-                        QTest.mouseClick(dialog.next_button, Qt.LeftButton)
+                        QTest.mouseClick(dialog.next_button, Qt.MouseButton.LeftButton)
                     elif len(opened) == 2:
                         self.assertEqual(dialog.tabs.currentIndex(), selected_tab[0])
                         self.assertTrue(dialog.previous_button.isEnabled())
@@ -139,7 +139,7 @@ class PropertiesTests(ModelFixture):
                         self.assertEqual(layer.selectedFeatureIds(), [other.id()])
                         self.assertEqual(layer.getFeature(original.id())["name"], "Edited first")
                         dialog.name.setText("Edited second")
-                        QTest.mouseClick(dialog.previous_button, Qt.LeftButton)
+                        QTest.mouseClick(dialog.previous_button, Qt.MouseButton.LeftButton)
                     else:
                         self.assertEqual(layer.selectedFeatureIds(), [original.id()])
                         dialog.name.setText("Canceled change")
@@ -166,7 +166,7 @@ class PropertiesTests(ModelFixture):
             current = next(layer.getSelectedFeatures())
             opened.append(current["object_id"])
             if dialog.next_button.isEnabled():
-                QTest.mouseClick(dialog.next_button, Qt.LeftButton)
+                QTest.mouseClick(dialog.next_button, Qt.MouseButton.LeftButton)
             else:
                 dialog.reject()
             return dialog.result()
@@ -182,7 +182,7 @@ class PropertiesTests(ModelFixture):
         def browse(dialog):
             dialog.show()
             dialog.name.clear()
-            QTest.mouseClick(dialog.next_button, Qt.LeftButton)
+            QTest.mouseClick(dialog.next_button, Qt.MouseButton.LeftButton)
             self.assertIsNone(dialog.navigation_target)
             self.assertTrue(dialog.isVisible())
             self.assertTrue(dialog.error.text())
@@ -204,8 +204,8 @@ class PropertiesTests(ModelFixture):
         def navigate(dialog):
             dialog.show()
             dialog.name.setText("Located building")
-            QTest.mouseClick(dialog.go_to_building_button, Qt.LeftButton)
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            QTest.mouseClick(dialog.go_to_building_button, Qt.MouseButton.LeftButton)
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             self.assertFalse(dialog.isVisible())
             return dialog.result()
 
@@ -226,7 +226,7 @@ class PropertiesTests(ModelFixture):
         def navigate(dialog):
             dialog.show()
             dialog.name.clear()
-            QTest.mouseClick(dialog.go_to_building_button, Qt.LeftButton)
+            QTest.mouseClick(dialog.go_to_building_button, Qt.MouseButton.LeftButton)
             self.assertTrue(dialog.isVisible())
             self.assertFalse(dialog.go_to_building)
             self.assertTrue(dialog.error.text())
@@ -253,16 +253,16 @@ class PropertiesTests(ModelFixture):
                 actions[label].trigger()
             return execute
 
-        with patch.object(QMenu, "exec", choose("Delete")), patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+        with patch.object(QMenu, "exec", choose("Delete")), patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
             table.customContextMenuRequested.emit(position)
         self.assertEqual(layer.featureCount(), 2)
-        with patch.object(QMenu, "exec", choose("Duplicate")), patch.object(FeatureDialog, "exec", return_value=QDialog.Rejected):
+        with patch.object(QMenu, "exec", choose("Duplicate")), patch.object(FeatureDialog, "exec", return_value=QDialog.DialogCode.Rejected):
             table.customContextMenuRequested.emit(position)
         self.assertEqual(layer.featureCount(), 3)
         self.assertEqual(next(layer.getSelectedFeatures())["name"], "Original copy")
         row = next(row for row in range(table.rowCount()) if table.item(row, 0).text() == "Original")
         position = table.visualItemRect(table.item(row, 0)).center()
-        with patch.object(QMenu, "exec", choose("Delete")), patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with patch.object(QMenu, "exec", choose("Delete")), patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
             table.customContextMenuRequested.emit(position)
         self.assertFalse(layer.getFeature(original.id()).isValid())
         self.assertTrue(layer.getFeature(other.id()).isValid())
@@ -401,7 +401,7 @@ class PropertiesTests(ModelFixture):
         def cancel(dialog):
             self.assertFalse(hasattr(dialog, "delete_button"))
             self.assertFalse(hasattr(dialog, "duplicate_button"))
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
 
         with patch.object(FeatureDialog, "exec", cancel):
             self.plugin.edit_feature(create=True, layer=layer)
@@ -433,12 +433,12 @@ class PropertiesTests(ModelFixture):
             opened.append(dialog.name.text())
             self.assertEqual(float(dialog.table.item(0, 3).text()), 1.5)
             dialog.name.setText("Do not save this")
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
 
         with patch.object(FeatureDialog, "exec", cancel):
-            QTest.mouseClick(table.viewport(), Qt.LeftButton, Qt.NoModifier, position)
+            QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, position)
             APP.processEvents()  # Selection signals must not reset the table model.
-            QTest.mouseDClick(table.viewport(), Qt.LeftButton, Qt.NoModifier, position)
+            QTest.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, position)
         self.assertEqual(opened, ["Pump B"])
         self.assertEqual(layer.getFeature(features[1].id())["name"], "Pump B")
         self.assertFalse(layer.isEditable())
@@ -448,7 +448,7 @@ class PropertiesTests(ModelFixture):
         transform = QgsCoordinateTransform(layer.crs(), canvas.mapSettings().destinationCrs(), QgsProject.instance())
         point = transform.transform(QgsPointXY(x, y))
         pixel = canvas.getCoordinateTransform().transform(point)
-        return QgsMapMouseEvent(canvas, QEvent.MouseButtonPress, QPoint(round(pixel.x()), round(pixel.y())), Qt.RightButton)
+        return QgsMapMouseEvent(canvas, QEvent.Type.MouseButtonPress, QPoint(round(pixel.x()), round(pixel.y())), Qt.MouseButton.RightButton)
 
     def prepare_canvas(self, layers):
         canvas = self.iface.mapCanvas()

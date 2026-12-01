@@ -11,7 +11,7 @@ from qgis.PyQt.QtWidgets import (
 class TypedNumberMixin:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        self.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
 
     def wheelEvent(self, event):
         # Let the surrounding scroll area handle the wheel, even while focused.
@@ -39,10 +39,10 @@ def get_decimal(parent, title, label, value, minimum, maximum, decimals=2):
     field.setRange(minimum, maximum)
     field.setValue(value)
     layout.addRow(label, field)
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     layout.addRow(buttons)
     field.selectAll()
-    accepted = dialog.exec() == QDialog.Accepted
+    accepted = dialog.exec() == QDialog.DialogCode.Accepted
     return field.value(), accepted

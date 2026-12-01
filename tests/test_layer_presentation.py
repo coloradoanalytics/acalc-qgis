@@ -52,13 +52,13 @@ class LayerPresentationTests(ModelFixture):
                           for i in range(dock.members.topLevelItemCount())],
                          ['Point sources', 'Terrain lines'])
         group = dock.members.topLevelItem(0)
-        self.assertFalse(group.flags() & Qt.ItemIsUserCheckable)
+        self.assertFalse(group.flags() & Qt.ItemFlag.ItemIsUserCheckable)
         first_id = self.records[0]['layer_id']
         dock.members.setCurrentItem(group.child(0))
         dock.members.topLevelItem(1).setExpanded(False)
-        group.child(0).setCheckState(0, Qt.Checked)
+        group.child(0).setCheckState(0, Qt.CheckState.Checked)
         self.assertEqual(self.plugin.selected_variant()['definition']['layer_ids'], [first_id])
-        self.assertEqual(dock.members.currentItem().data(0, Qt.UserRole), first_id)
+        self.assertEqual(dock.members.currentItem().data(0, Qt.ItemDataRole.UserRole), first_id)
         self.assertFalse(dock.members.topLevelItem(1).isExpanded())
         self.assertEqual(dock.variant_summary.text(), '1 of 3 object layers included')
         with patch.object(self.plugin, 'open_layer_properties') as open_layer:
@@ -67,9 +67,9 @@ class LayerPresentationTests(ModelFixture):
         original_id = dock.variant_combo.currentData()
         second_id = self.store.add_variant('Second')
         dock.refresh_variants(second_id)
-        self.assertTrue(all(item.checkState(0) == Qt.Unchecked for item in dock.member_items()))
+        self.assertTrue(all(item.checkState(0) == Qt.CheckState.Unchecked for item in dock.member_items()))
         dock.variant_combo.setCurrentIndex(dock.variant_combo.findData(original_id))
-        self.assertEqual(dock.members.topLevelItem(0).child(0).checkState(0), Qt.Checked)
+        self.assertEqual(dock.members.topLevelItem(0).child(0).checkState(0), Qt.CheckState.Checked)
         self.assertFalse(dock.members.topLevelItem(1).isExpanded())
 
     def test_variant_menu_commands_keep_selection_membership_and_project_drafts(self):
@@ -77,7 +77,7 @@ class LayerPresentationTests(ModelFixture):
         dock.show_view('project')
         dock.project_name.setText('Unsaved project title')
         dock.show_view('calculation')
-        next(dock.member_items()).setCheckState(0, Qt.Checked)
+        next(dock.member_items()).setCheckState(0, Qt.CheckState.Checked)
         self.assertFalse(dock.delete_variant_action.isEnabled())
         actions = [action.text() for action in dock.variant_menu.actions() if not action.isSeparator()]
         self.assertEqual(actions[:4], ['Create…', 'Rename…', 'Delete', 'Duplicate…'])
@@ -90,7 +90,7 @@ class LayerPresentationTests(ModelFixture):
         self.assertEqual(dock.variant_combo.currentData(), copied_id)
         self.assertEqual(dock.variant_combo.currentText(), 'Renamed copy')
         self.assertEqual(dock.calculation_page.variant.currentData(), copied_id)
-        with patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes):
             dock.delete_variant_action.trigger()
         self.assertNotIn(copied_id, [row['variant_id'] for row in self.store.variants()])
         with patch.object(QInputDialog, 'getText', return_value=('Empty variant', True)):
@@ -118,7 +118,7 @@ class LayerPresentationTests(ModelFixture):
             suffix = " *" if dirty else ""
             self.assertEqual(dock.layer_combo.currentText(), "Plant" + suffix)
             item = next(item for item in dock.member_items()
-                        if item.data(0, Qt.UserRole) == record["layer_id"])
+                        if item.data(0, Qt.ItemDataRole.UserRole) == record["layer_id"])
             self.assertEqual(item.text(0), "Plant" + suffix)
             self.assertEqual(bool(self.tree.indicators(node)), dirty)
             if dirty:
@@ -153,12 +153,12 @@ class LayerPresentationTests(ModelFixture):
             self.iface.setActiveLayer(layer)
             dock.show_view("calculation")
             item = next(item for item in dock.member_items()
-                        if item.data(0, Qt.UserRole) == record["layer_id"])
+                        if item.data(0, Qt.ItemDataRole.UserRole) == record["layer_id"])
             APP.processEvents()
             position = dock.members.visualItemRect(item).center()
-            QTest.mouseClick(dock.members.viewport(), Qt.LeftButton, Qt.NoModifier, position)
+            QTest.mouseClick(dock.members.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, position)
             APP.processEvents()
-            QTest.mouseDClick(dock.members.viewport(), Qt.LeftButton, Qt.NoModifier, position)
+            QTest.mouseDClick(dock.members.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, position)
             self.assertIs(dock.current_layer, layer)
             self.assertIs(dock.stack.currentWidget(), dock.terrain_page if record["feature_type"] == "terrain_line" else dock.sources_page)
 
@@ -230,7 +230,7 @@ class LayerPresentationTests(ModelFixture):
         APP.processEvents()
         index = self.tree.node2index(root.findLayer(layer.id()))
         with patch.object(self.plugin, "open_layer_properties", wraps=self.plugin.open_layer_properties) as open_layer:
-            QTest.mouseDClick(self.tree.viewport(), Qt.LeftButton, Qt.NoModifier,
+            QTest.mouseDClick(self.tree.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
                              self.tree.visualRect(index).center())
             open_layer.assert_called_once_with(record["layer_id"])
         self.assertIs(self.plugin.dock.current_layer, layer)
@@ -298,7 +298,7 @@ class LayerPresentationTests(ModelFixture):
             add_feature(layer, LAYER_TYPES["terrain_line"])
             self.plugin.commit_layer(layer)
             self.plugin.reload_layers()
-            with patch("acalc.plugin.FeatureDialog.exec", return_value=QDialog.Rejected):
+            with patch("acalc.plugin.FeatureDialog.exec", return_value=QDialog.DialogCode.Rejected):
                 self.plugin.edit_feature(layer=layer, feature_id=next(layer.getFeatures()).id())
             QTest.qWait(400)
             start.assert_not_called()
@@ -330,7 +330,7 @@ class LayerPresentationTests(ModelFixture):
         dock.show_view("project")
         APP.processEvents()
         index = self.tree.node2index(node)
-        QTest.mouseDClick(self.tree.viewport(), Qt.LeftButton, Qt.NoModifier,
+        QTest.mouseDClick(self.tree.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
                          self.tree.visualRect(index).center())
         self.assertIs(dock.stack.currentWidget(), dock.terrain_page)
         self.assertEqual(dock.terrain_page.current_view(), "rasters")

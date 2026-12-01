@@ -40,7 +40,7 @@ class RasterObjectTests(ModelFixture):
         return dialog
 
     def sample(self, dialog):
-        with patch('acalc.terrain_ui.RasterSelectionDialog.exec', return_value=QDialog.Accepted):
+        with patch('acalc.terrain_ui.RasterSelectionDialog.exec', return_value=QDialog.DialogCode.Accepted):
             dialog.raster_button.click()
 
     def test_every_object_samples_and_persists_explicit_ground_without_changing_xy_or_height(self):
@@ -54,7 +54,7 @@ class RasterObjectTests(ModelFixture):
                 self.assertFalse(hasattr(dialog, "infer_ground"))
                 self.assertEqual(dialog.ground_mode.currentData(), 'per_point')
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                 rows = vertex_rows(dialog.geometry, kind)
                 expected = [1] if kind.geometry == 'Point' else [1, 2]
                 if kind.geometry == 'Polygon':
@@ -84,7 +84,7 @@ class RasterObjectTests(ModelFixture):
             dialog.ground_mode.setCurrentIndex(dialog.ground_mode.findData('uniform'))
             self.sample(dialog)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             rows = vertex_rows(dialog.geometry, dialog.kind)
             self.assertEqual([row[3] for row in rows], [1, 2, 4, 3])
             self.assertEqual([row[3] + row[4] for row in rows], [6] * 4)
@@ -98,7 +98,7 @@ class RasterObjectTests(ModelFixture):
         self.assertIn('Ground point 2', dialog.error.text())
         self.assertEqual([dialog.table.item(row, 2).text() for row in range(2)], before)
         self.assertFalse(hasattr(dialog, "infer_ground"))
-        with patch('acalc.terrain_ui.RasterSelectionDialog.exec', return_value=QDialog.Rejected):
+        with patch('acalc.terrain_ui.RasterSelectionDialog.exec', return_value=QDialog.DialogCode.Rejected):
             dialog.raster_button.click()
         self.assertEqual([dialog.table.item(row, 2).text() for row in range(2)], before)
         with self.assertRaises(ModelError):
@@ -118,12 +118,12 @@ class RasterObjectTests(ModelFixture):
                                elevation_rasters=self.store.elevation_rasters())
         self.addCleanup(dialog.close)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         self.assertFalse(dialog.building_preview.vertices)
         self.sample(dialog)
         self.assertEqual(sorted(vertex[2] for vertex in dialog.building_preview.vertices[:4]), [1, 2, 3, 4])
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertNotIn('infer_z', dialog.object_attributes())
 
     def test_properties_cancel_apply_and_undo(self):
@@ -149,7 +149,7 @@ class RasterObjectTests(ModelFixture):
                 if accept:
                     dialog.validate()
                     return dialog.result()
-                return QDialog.Rejected
+                return QDialog.DialogCode.Rejected
             with patch.object(FeatureDialog, 'exec', execute):
                 plugin.edit_feature(layer=layer, feature_id=fid)
             self.assertEqual(vertex_rows(layer.getFeature(fid).geometry(), LAYER_TYPES['point_receiver'])[0][3], 2.5 if accept else 0)

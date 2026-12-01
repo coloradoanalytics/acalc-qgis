@@ -58,7 +58,7 @@ class CalculationDialog(QDialog):
         self._clock.setInterval(250)
         self._clock.timeout.connect(self.update_run_time)
         self.setWindowTitle("Calculate variants")
-        self.setWindowModality(Qt.WindowModal)
+        self.setWindowModality(Qt.WindowModality.WindowModal)
         self.resize(980, 780)
         self.preference_key = "acalc/calculation/" + self.store.metadata()["project_id"]
         try:
@@ -78,10 +78,10 @@ class CalculationDialog(QDialog):
         self.variants = QTableWidget(0, 2)
         self.variants.setHorizontalHeaderLabels(["Variant", "Status"])
         self.variants.verticalHeader().hide()
-        self.variants.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.variants.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.variants.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.variants.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.variants.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.variants.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.variants.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.variants.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.variants.setMinimumWidth(250)
         self.variants.setAccessibleName("Variants to calculate")
         remembered = preferences.get("variants")
@@ -92,9 +92,9 @@ class CalculationDialog(QDialog):
             self.variants.insertRow(row)
             item = QTableWidgetItem(variant["name"])
             item.setToolTip(variant["name"])
-            item.setData(Qt.UserRole, variant["variant_id"])
-            item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if variant["variant_id"] in selected else Qt.Unchecked)
+            item.setData(Qt.ItemDataRole.UserRole, variant["variant_id"])
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if variant["variant_id"] in selected else Qt.CheckState.Unchecked)
             self.variants.setItem(row, 0, item)
             self.variants.setItem(row, 1, QTableWidgetItem(""))
         variants_layout.addWidget(self.variants, 1)
@@ -128,7 +128,7 @@ class CalculationDialog(QDialog):
             self.panels[engine.id] = panel
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
-            scroll.setFrameShape(QScrollArea.NoFrame)
+            scroll.setFrameShape(QScrollArea.Shape.NoFrame)
             scroll.setWidget(panel)
             self.configuration.addWidget(scroll)
         self.engine.setCurrentIndex(self.engine.findData(controller.dock.calculation_page.engine.currentData()))
@@ -148,11 +148,11 @@ class CalculationDialog(QDialog):
         setup.addWidget(options, 3)
 
         self.status = explanation("Choose variants and parameters, then start the calculation.")
-        self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.status)
         self.model_summary = explanation("")
-        self.model_summary.setTextFormat(Qt.PlainText)
-        self.model_summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.model_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.model_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.model_summary.hide()
         layout.addWidget(self.model_summary)
         self.path_counts = explanation("")
@@ -182,22 +182,22 @@ class CalculationDialog(QDialog):
             "Receiver", "Source", "Current step", "Step time", "Receiver time"])
         self.receiver_table.setAccessibleName("Live receiver calculation details")
         self.receiver_table.verticalHeader().hide()
-        self.receiver_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.receiver_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.receiver_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.receiver_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.receiver_table.setWordWrap(False)
         self.receiver_table.verticalHeader().setDefaultSectionSize(
             2 * self.receiver_table.fontMetrics().lineSpacing() + 12)
-        self.receiver_table.setTextElideMode(Qt.ElideRight)
+        self.receiver_table.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.receiver_table.setMinimumHeight(215)
         self.receiver_table.setMaximumHeight(215)
         header = self.receiver_table.horizontalHeader()
         header.setMinimumSectionSize(70)
         for column, width in ((0, 200), (1, 180)):
-            header.setSectionResizeMode(column, QHeaderView.Interactive)
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
             self.receiver_table.setColumnWidth(column, width)
-        header.setSectionResizeMode(2, QHeaderView.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         for column in (3, 4):
-            header.setSectionResizeMode(column, QHeaderView.Fixed)
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.receiver_table.setColumnWidth(column, 115)
         activity_layout.addWidget(self.receiver_table)
         self.receiver_table.setToolTip(
@@ -233,9 +233,9 @@ class CalculationDialog(QDialog):
             self._connections.append((signal, slot))
 
     def selected_variants(self):
-        return [self.variants.item(row, 0).data(Qt.UserRole)
+        return [self.variants.item(row, 0).data(Qt.ItemDataRole.UserRole)
                 for row in range(self.variants.rowCount())
-                if self.variants.item(row, 0).checkState() == Qt.Checked]
+                if self.variants.item(row, 0).checkState() == Qt.CheckState.Checked]
 
     def load_legacy(self, *args):
         value = self.legacy.currentData()
@@ -244,7 +244,7 @@ class CalculationDialog(QDialog):
 
     def select_all(self, selected):
         for row in range(self.variants.rowCount()):
-            self.variants.item(row, 0).setCheckState(Qt.Checked if selected else Qt.Unchecked)
+            self.variants.item(row, 0).setCheckState(Qt.CheckState.Checked if selected else Qt.CheckState.Unchecked)
 
     def selection_changed(self, *args):
         enabled = bool(self.selected_variants()) and self.engine.currentData() in self.panels and not self._running
@@ -257,7 +257,7 @@ class CalculationDialog(QDialog):
 
     def set_variant_status(self, variant_id, text):
         for row in range(self.variants.rowCount()):
-            if self.variants.item(row, 0).data(Qt.UserRole) == variant_id:
+            if self.variants.item(row, 0).data(Qt.ItemDataRole.UserRole) == variant_id:
                 self.variants.item(row, 1).setText(text)
 
     def set_running(self, running):
@@ -288,8 +288,8 @@ class CalculationDialog(QDialog):
         # Keep names and live statuses readable and scrollable during the run.
         for row in range(self.variants.rowCount()):
             item = self.variants.item(row, 0)
-            item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable |
-                          (Qt.NoItemFlags if running else Qt.ItemIsUserCheckable))
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable |
+                          (Qt.ItemFlag.NoItemFlags if running else Qt.ItemFlag.ItemIsUserCheckable))
         self.close_button.setEnabled(not running)
         self.cancel_button.setEnabled(running)
         self.selection_changed()
@@ -315,7 +315,7 @@ class CalculationDialog(QDialog):
             self.progress.setValue(0)
             self.clear_receiver_activity()
             for row in range(self.variants.rowCount()):
-                self.variants.item(row, 1).setText("Queued" if self.variants.item(row, 0).data(Qt.UserRole) in self._selected else "")
+                self.variants.item(row, 1).setText("Queued" if self.variants.item(row, 0).data(Qt.ItemDataRole.UserRole) in self._selected else "")
             self.set_running(True)
             started = self.controller.calculate(validate=validate, variant_ids=self._selected,
                                                 settings=settings, engine_id=self.engine.currentData())
@@ -470,7 +470,7 @@ class CalculationDialog(QDialog):
                     item.setText(text if column == 2 else text.replace("\n", " ").replace("\r", " "))
                     item.setToolTip(_plain_tooltip(tooltip))
                     if column >= 3:
-                        item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.receiver_activity.setVisible(bool(receivers))
         finally:
             self.receiver_table.setUpdatesEnabled(True)

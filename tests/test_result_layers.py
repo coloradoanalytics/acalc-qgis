@@ -102,7 +102,7 @@ class ResultLayerTests(ModelFixture):
             page.variant.setCurrentIndex(page.variant.findData(other))
             self.assertEqual(page.variant.currentData(), other)
             self.assertEqual(page.table.item(0, 1).text(), "−∞")
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
 
         with patch("acalc.plugin.FeatureDialog.exec", inspect):
             self.plugin.open_feature_properties(result_layer.id(), result.id())
@@ -110,7 +110,7 @@ class ResultLayerTests(ModelFixture):
         def inspect_default(dialog):
             self.assertEqual(dialog.receiver_results.variant.currentData(), other)
             self.assertEqual(dialog.receiver_results.table.item(0, 1).text(), "−∞")
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
         with patch("acalc.plugin.FeatureDialog.exec", inspect_default):
             self.plugin.edit_feature(layer=self.receiver, feature_id=next(self.receiver.getFeatures()).id())
 
@@ -139,13 +139,13 @@ class ResultLayerTests(ModelFixture):
         removed_ids = [layer.id() for key, layer in originals.items() if key[0] == other]
         self.assertEqual(self.plugin.selected_variant()["variant_id"], self.variant)
         self.assertTrue(page.clear_button.isEnabled())
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.No) as question:
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.No) as question:
             page.clear_button.click()
         self.assertIn("Night", question.call_args.args[2])
-        self.assertEqual(question.call_args.args[4], QMessageBox.No)
+        self.assertEqual(question.call_args.args[4], QMessageBox.StandardButton.No)
         self.assertEqual(len(self.plugin.result_layers), 4)
         self.assertTrue(self.store.receiver_results(run_id=removed_run))
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             page.clear_button.click()
         self.assertEqual(page.variant.currentData(), other)
         self.assertEqual(page.table.rowCount(), 0)
@@ -183,7 +183,7 @@ class ResultLayerTests(ModelFixture):
                 question.assert_not_called()
         self.plugin.dock.set_calculating(False)
         self.assertTrue(page.clear_button.isEnabled())
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             page.clear_button.click()
         self.assertEqual(page.variant.findData(self.variant), -1)
         self.assertEqual(self.plugin.result_layers, {})
@@ -412,7 +412,7 @@ class ResultLayerTests(ModelFixture):
         for layer in (saved, duplicate):
             self.assertEqual(layer.source(), source)
             self.assertEqual(next(layer.getFeatures())["lz_63_db"], 44)
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.plugin.clear_results()
         # Clearing the current calculation must not break retained shared views.
         self.assertTrue(saved.isValid())

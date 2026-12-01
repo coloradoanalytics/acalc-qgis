@@ -32,9 +32,9 @@ class OsmDownload(QObject):
         query = overpass_query(bbox)
         self.cancel()
         request = QNetworkRequest(QUrl(OVERPASS_URL))
-        request.setHeader(QNetworkRequest.ContentTypeHeader, "application/x-www-form-urlencoded")
+        request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/x-www-form-urlencoded")
         request.setRawHeader(b"User-Agent", b"Acalc/OpenStreetMap-building-import")
-        request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.NoLessSafeRedirectPolicy)
+        request.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy)
         self._reply = QgsNetworkAccessManager.instance().post(
             request, QByteArray(urlencode({"data": query}).encode("utf-8")))
         self._reply.setReadBufferSize(1024 * 1024)
@@ -71,11 +71,11 @@ class OsmDownload(QObject):
         reply = self._reply
         if reply is None:
             return
-        status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+        status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
         if status is not None and int(status) != 200:
             self._fail(f"OpenStreetMap download failed (HTTP {status}). The service may be busy; try again later or use a smaller area.")
             return
-        if reply.error() != QNetworkReply.NoError:
+        if reply.error() != QNetworkReply.NetworkError.NoError:
             self._fail(f"OpenStreetMap download failed: {reply.errorString()}")
             return
         try:

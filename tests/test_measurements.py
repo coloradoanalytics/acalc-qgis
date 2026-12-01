@@ -44,8 +44,8 @@ class MeasurementTests(ModelFixture):
                 self.assertEqual(dialog.measurement_a.text(), "26.4")
                 self.assertTrue(dialog.measurement_a.isReadOnly())
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
-                return QDialog.Accepted
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
+                return QDialog.DialogCode.Accepted
 
             with patch.object(FeatureDialog, "exec", author):
                 plugin.edit_feature(True)

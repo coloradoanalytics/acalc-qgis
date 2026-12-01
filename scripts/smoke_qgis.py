@@ -45,8 +45,8 @@ def finish():
         layer = plugin.dock.current_layer
         vertex = next(layer.getFeatures()).geometry().vertexAt(1)
         pixel = canvas.getCoordinateTransform().transform(vertex.x(), vertex.y())
-        event = QgsMapMouseEvent(canvas, QEvent.MouseButtonPress,
-                                QPoint(round(pixel.x()), round(pixel.y())), Qt.RightButton)
+        event = QgsMapMouseEvent(canvas, QEvent.Type.MouseButtonPress,
+                                QPoint(round(pixel.x()), round(pixel.y())), Qt.MouseButton.RightButton)
         menu = QMenu()
         canvas.contextMenuAboutToShow.emit(menu, event)
         properties = next(action for action in menu.actions() if action.text() == "Acalc properties")
@@ -102,7 +102,7 @@ def finish():
             plugin.draw_feature()
             point = canvas.getCoordinateTransform().transform(500070, 4400030)
             QTimer.singleShot(150, lambda choice=accept: handle_drawn_properties(choice))
-            QTest.mouseClick(canvas.viewport(), Qt.LeftButton, Qt.NoModifier,
+            QTest.mouseClick(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
                              QPoint(round(point.x()), round(point.y())))
             QApplication.processEvents()
             if accept:
@@ -152,9 +152,9 @@ def start():
         while tree_dock is not None and not isinstance(tree_dock, QDockWidget):
             tree_dock = tree_dock.parentWidget()
         if tree_dock is not None:
-            iface.mainWindow().resizeDocks([tree_dock, plugin.dock], [260, 465], Qt.Horizontal)
+            iface.mainWindow().resizeDocks([tree_dock, plugin.dock], [260, 465], Qt.Orientation.Horizontal)
         else:
-            iface.mainWindow().resizeDocks([plugin.dock], [465], Qt.Horizontal)
+            iface.mainWindow().resizeDocks([plugin.dock], [465], Qt.Orientation.Horizontal)
         iface.mapCanvas().setExtent(QgsRectangle(499945, 4399950, 500135, 4400120))
         iface.mapCanvas().refresh()
         QTimer.singleShot(1500, finish)

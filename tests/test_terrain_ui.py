@@ -29,7 +29,7 @@ class TerrainPageTests(ModelFixture):
         self.assertFalse(hasattr(self.page.rasters_page, 'sample_step'))
         dialog = RasterSelectionDialog(self.page)
         self.addCleanup(dialog.close)
-        self.assertFalse(dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok).isEnabled())
+        self.assertFalse(dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).isEnabled())
 
     def test_generate_uses_qgis_raster_without_registering_it(self):
         path = str(self.path.with_suffix('.tif'))
@@ -40,7 +40,7 @@ class TerrainPageTests(ModelFixture):
         dataset = None
         layer = QgsRasterLayer(path, 'Survey')
         QgsProject.instance().addMapLayer(layer)
-        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.Accepted):
+        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.DialogCode.Accepted):
             self.page.rasters_page.generate_terrain()
         self.assertEqual(self.store.elevation_rasters(), [])
         self.assertEqual(self.page.rasters_page.terrains.count(), 0)
@@ -55,8 +55,8 @@ class TerrainPageTests(ModelFixture):
         with patch('acalc.terrain_ui.QFileDialog.getOpenFileName', return_value=(path, '')):
             dialog.browse()
         self.assertEqual(dialog.selected_raster(), {'name': self.path.stem, 'path': path, 'band': 1})
-        self.assertTrue(dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok).isEnabled())
-        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.Rejected):
+        self.assertTrue(dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).isEnabled())
+        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.DialogCode.Rejected):
             self.page.rasters_page.generate_terrain()
         self.controller.generate_raster_terrain.assert_not_called()
         self.assertEqual(self.store.elevation_rasters(), [])
@@ -98,7 +98,7 @@ class TerrainDockTests(ModelFixture):
         self.assertEqual(len(list(dock.member_items())), 4)
         from qgis.PyQt.QtCore import Qt
         next(item for item in dock.member_items()
-             if item.data(0, Qt.UserRole) == records[0]['layer_id']).setCheckState(0, Qt.Checked)
+             if item.data(0, Qt.ItemDataRole.UserRole) == records[0]['layer_id']).setCheckState(0, Qt.CheckState.Checked)
         self.assertEqual(self.store.variants()[0]['definition']['layer_ids'], [records[0]['layer_id']])
         plugin.calculation_busy_changed(True)
         self.assertFalse(dock.terrain_page.isEnabled())

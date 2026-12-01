@@ -40,7 +40,7 @@ class SourceBuildingUiTests(ModelFixture):
             dialog.height_mode.setCurrentIndex(dialog.height_mode.findData("absolute"))
             dialog.height_value.setValue(20)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual(ordinary.geometry.asWkb(), source.geometry.asWkb())
         self.assertEqual(ordinary.building_preview.vertices, source.building_preview.vertices)
         self.assertFalse(hasattr(ordinary, "face_sources_button"))
@@ -69,7 +69,7 @@ class SourceBuildingUiTests(ModelFixture):
                 self.assertIsNotNone(face)
                 selections = []
                 preview.face_selected.connect(selections.append)
-                QTest.mouseClick(preview, Qt.LeftButton, pos=center)
+                QTest.mouseClick(preview, Qt.MouseButton.LeftButton, pos=center)
                 if kind == "building":
                     self.assertIsNone(preview.selected_face)
                     self.assertEqual(selections, [])
@@ -85,29 +85,29 @@ class SourceBuildingUiTests(ModelFixture):
                     self.assertTrue(dialog.face_sources_button.isVisible())
                 selected = preview.selected_face
                 initial_camera = (preview.azimuth, preview.elevation, preview.zoom)
-                for button, modifiers in ((Qt.MiddleButton, Qt.NoModifier),
-                                          (Qt.LeftButton, Qt.ShiftModifier)):
+                for button, modifiers in ((Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier),
+                                          (Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier)):
                     origin = preview._projection()[2]
                     QTest.mousePress(preview, button, modifiers, pos=center)
                     delta = QPoint(35, 20)
                     QApplication.sendEvent(preview, QMouseEvent(
-                        QEvent.MouseMove, QPointF(center + delta), Qt.NoButton, button, modifiers))
+                        QEvent.Type.MouseMove, QPointF(center + delta), Qt.MouseButton.NoButton, button, modifiers))
                     QTest.mouseRelease(preview, button, modifiers, pos=center + delta)
                     self.assertEqual(preview._projection()[2], origin + QPointF(delta))
                     self.assertEqual((preview.azimuth, preview.elevation, preview.zoom), initial_camera)
                     self.assertEqual(preview.selected_face, selected)
-                QTest.mousePress(preview, Qt.LeftButton, pos=center)
+                QTest.mousePress(preview, Qt.MouseButton.LeftButton, pos=center)
                 QApplication.sendEvent(preview, QMouseEvent(
-                    QEvent.MouseMove, QPointF(center + QPoint(40, 15)),
-                    Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
-                QTest.mouseRelease(preview, Qt.LeftButton, pos=center + QPoint(40, 15))
+                    QEvent.Type.MouseMove, QPointF(center + QPoint(40, 15)),
+                    Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+                QTest.mouseRelease(preview, Qt.MouseButton.LeftButton, pos=center + QPoint(40, 15))
                 self.assertNotEqual((preview.azimuth, preview.elevation), initial_camera[:2])
                 QApplication.sendEvent(preview, QWheelEvent(
                     QPointF(center), QPointF(preview.mapToGlobal(center)), QPoint(), QPoint(0, 120),
-                    Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+                    Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
                 self.assertGreater(preview.zoom, initial_camera[2])
                 self.assertEqual(preview.vertices, original_vertices)
-                QTest.mouseClick(dialog.reset_preview_button, Qt.LeftButton)
+                QTest.mouseClick(dialog.reset_preview_button, Qt.MouseButton.LeftButton)
                 self.assertEqual(preview.pan, QPointF())
                 self.assertEqual((preview.azimuth, preview.elevation, preview.zoom), initial_camera)
                 self.assertEqual(preview.vertices, original_vertices)
@@ -125,13 +125,13 @@ class SourceBuildingUiTests(ModelFixture):
             for component in components:
                 dialog.add_source(component)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             return dialog.result()
 
         with patch.object(FaceSourcesDialog, "exec", accept):
             source.edit_face_sources()
         source.validate()
-        self.assertEqual(source.result(), QDialog.Accepted, source.error.text())
+        self.assertEqual(source.result(), QDialog.DialogCode.Accepted, source.error.text())
         self.assertEqual(len(json.loads(source.object_attributes()["face_sources"])), 2)
         self.assertTrue(all(not button.isEnabled() for button in source.vertex_buttons))
         source.building_preview.set_selected_face(None)

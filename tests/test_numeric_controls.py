@@ -38,23 +38,23 @@ class NumericControlTests(unittest.TestCase):
             field = cls()
             window, other = self.host(field)
             field.setValue(12)
-            self.assertEqual(field.buttonSymbols(), QAbstractSpinBox.NoButtons)
+            self.assertEqual(field.buttonSymbols(), QAbstractSpinBox.ButtonSymbols.NoButtons)
             for focused in (False, True):
                 (field if focused else other).setFocus()
                 APP.processEvents()
                 event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(),
-                                    QPoint(0, 120), Qt.NoButton, Qt.NoModifier,
-                                    Qt.NoScrollPhase, False)
+                                    QPoint(0, 120), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                                    Qt.ScrollPhase.NoScrollPhase, False)
                 APP.sendEvent(field, event)
                 self.assertFalse(event.isAccepted())
-                for key in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown):
+                for key in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown):
                     QTest.keyClick(field, key)
                 self.assertEqual(field.value(), 12)
             field.setFocus()
             field.selectAll()
             APP.clipboard().setText('27')
-            QTest.keyClick(field, Qt.Key_V, Qt.ControlModifier)
-            QTest.keyClick(field, Qt.Key_Tab)
+            QTest.keyClick(field, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+            QTest.keyClick(field, Qt.Key.Key_Tab)
             self.assertEqual(field.value(), 27)
 
     def test_length_display_focus_paste_and_units_preserve_precision(self):
@@ -68,7 +68,7 @@ class NumericControlTests(unittest.TestCase):
             for _ in range(2):
                 field.setFocus()
                 APP.processEvents()
-                QTest.keyClick(field, Qt.Key_Tab)
+                QTest.keyClick(field, Qt.Key.Key_Tab)
                 APP.processEvents()
                 field.interpretText()
                 self.assertEqual(field.value(), original)
@@ -77,8 +77,8 @@ class NumericControlTests(unittest.TestCase):
             field.setFocus()
             field.selectAll()
             APP.clipboard().setText('12.3456')
-            QTest.keyClick(field, Qt.Key_V, Qt.ControlModifier)
-            QTest.keyClick(field, Qt.Key_Tab)
+            QTest.keyClick(field, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+            QTest.keyClick(field, Qt.Key.Key_Tab)
             self.assertAlmostEqual(field.value(), 12.3456 * field.factor)
             self.assertTrue(field.text().startswith('12.35'))
 
@@ -103,7 +103,7 @@ class NumericControlTests(unittest.TestCase):
         table.setItem(0, 0, QTableWidgetItem('123456.78912345'))
         index = table.model().index(0, 0)
         self.assertEqual(delegate.displayText(index.data(), table.locale()), '123456.79')
-        self.assertEqual(index.data(Qt.EditRole), '123456.78912345')
+        self.assertEqual(index.data(Qt.ItemDataRole.EditRole), '123456.78912345')
         self.assertEqual(delegate.displayText('Calculated', table.locale()), 'Calculated')
 
 

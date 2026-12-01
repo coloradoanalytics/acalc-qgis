@@ -89,7 +89,7 @@ class BuildingPreviewTests(unittest.TestCase):
         xs = [point[0] for point in preview.vertices]
         self.assertEqual(max(xs) - min(xs), 25)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual(vertex_rows(dialog.geometry, dialog.kind)[0], (0, 0, 0, 20, 7))
 
     def test_concave_nonplanar_roof_has_expected_faces_after_rotation(self):
@@ -115,13 +115,13 @@ class BuildingPreviewTests(unittest.TestCase):
         self.assertEqual(dialog.table.item(1, 0).text(), "10")
         self.assertEqual(list(dialog.building_preview.vertices), original)
         self.assertIsNone(dialog.geometry)
-        QTest.keyClick(editor, Qt.Key_Escape)
+        QTest.keyClick(editor, Qt.Key.Key_Escape)
         APP.processEvents()
         self.assertEqual(list(dialog.building_preview.vertices), original)
         self.assertEqual(dialog.table.item(1, 0).text(), "10")
         editor = self.edit_cell(dialog, 1, 0, "24")
         self.assertEqual(list(dialog.building_preview.vertices), original)
-        QTest.keyClick(editor, Qt.Key_Return)
+        QTest.keyClick(editor, Qt.Key.Key_Return)
         APP.processEvents()
         self.assertEqual(dialog.table.item(1, 0).text(), "24")
         xs = [point[0] for point in dialog.building_preview.vertices]
@@ -135,9 +135,9 @@ class BuildingPreviewTests(unittest.TestCase):
                 editor = self.edit_cell(dialog, 1, 0, "25")
                 self.assertEqual(dialog.building_preview.vertices, original)
                 if commit == "tab":
-                    QTest.keyClick(editor, Qt.Key_Tab)
+                    QTest.keyClick(editor, Qt.Key.Key_Tab)
                 else:
-                    QTest.mouseClick(dialog.name, Qt.LeftButton)
+                    QTest.mouseClick(dialog.name, Qt.MouseButton.LeftButton)
                 APP.processEvents()
                 self.assertEqual(dialog.table.item(1, 0).text(), "25")
                 xs = [point[0] for point in dialog.building_preview.vertices]
@@ -154,11 +154,11 @@ class BuildingPreviewTests(unittest.TestCase):
         self.assertEqual(dialog.table.item(0, 2).text(), "10")
         xs = [point[0] for point in dialog.building_preview.vertices]
         self.assertEqual(max(xs) - min(xs), 5)
-        QTest.keyClick(editor, Qt.Key_Escape)
+        QTest.keyClick(editor, Qt.Key.Key_Escape)
         APP.processEvents()
         self.assertEqual(self.elevations(dialog.building_preview)[1], [20, 20, 20])
         editor = self.edit_cell(dialog, 0, 2, "16")
-        QTest.keyClick(editor, Qt.Key_Return)
+        QTest.keyClick(editor, Qt.Key.Key_Return)
         APP.processEvents()
         self.assertEqual(self.elevations(dialog.building_preview)[1], [22, 22, 22])
         self.assertEqual([float(dialog.table.item(row, 3).text()) for row in range(3)],
@@ -176,7 +176,7 @@ class BuildingPreviewTests(unittest.TestCase):
         QTest.keyClicks(editor, "18")
         self.assertEqual(dialog.height_value.value(), 8)
         self.assertEqual(self.elevations(dialog.building_preview)[1], [20, 20, 20])
-        QTest.keyClick(editor, Qt.Key_Tab)
+        QTest.keyClick(editor, Qt.Key.Key_Tab)
         APP.processEvents()
         self.assertEqual(dialog.height_value.value(), 18)
         self.assertEqual(self.elevations(dialog.building_preview)[1], [30, 30, 30])
@@ -247,23 +247,23 @@ class BuildingPreviewTests(unittest.TestCase):
         start = (preview.azimuth, preview.elevation, preview.zoom)
         original = preview.grab().toImage()
         center = preview.rect().center()
-        QTest.mousePress(preview, Qt.LeftButton, pos=center)
-        move = QMouseEvent(QEvent.MouseMove, QPointF(center + QPoint(70, 35)),
-                           Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+        QTest.mousePress(preview, Qt.MouseButton.LeftButton, pos=center)
+        move = QMouseEvent(QEvent.Type.MouseMove, QPointF(center + QPoint(70, 35)),
+                           Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
         QApplication.sendEvent(preview, move)
-        QTest.mouseRelease(preview, Qt.LeftButton, pos=center + QPoint(70, 35))
+        QTest.mouseRelease(preview, Qt.MouseButton.LeftButton, pos=center + QPoint(70, 35))
         APP.processEvents()
         self.assertNotEqual((preview.azimuth, preview.elevation), start[:2])
         self.assertNotEqual(preview.grab().toImage(), original)
         wheel = QWheelEvent(QPointF(center), QPointF(preview.mapToGlobal(center)),
-                            QPoint(), QPoint(0, 120), Qt.NoButton, Qt.NoModifier,
-                            Qt.NoScrollPhase, False)
+                            QPoint(), QPoint(0, 120), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                            Qt.ScrollPhase.NoScrollPhase, False)
         QApplication.sendEvent(preview, wheel)
         self.assertGreater(preview.zoom, start[2])
         camera = (preview.azimuth, preview.elevation, preview.zoom)
         dialog.table.item(0, 3).setText("9")
         self.assertEqual((preview.azimuth, preview.elevation, preview.zoom), camera)
-        QTest.mouseClick(dialog.reset_preview_button, Qt.LeftButton)
+        QTest.mouseClick(dialog.reset_preview_button, Qt.MouseButton.LeftButton)
         self.assertEqual((preview.azimuth, preview.elevation, preview.zoom), start)
         self.assertEqual(dialog.table.item(0, 3).text(), "9")
 

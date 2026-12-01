@@ -55,8 +55,8 @@ class BuildingHeightModesTests(unittest.TestCase):
                     per_point = mode in ("individual", "absolute_individual")
                     self.assertEqual(dialog.height_value.isEnabled(), not per_point)
                     for row in range(3):
-                        self.assertEqual(bool(dialog.table.item(row, 2).flags() & Qt.ItemIsEditable), row in enabled)
-                        self.assertEqual(bool(dialog.table.item(row, 3).flags() & Qt.ItemIsEditable), per_point)
+                        self.assertEqual(bool(dialog.table.item(row, 2).flags() & Qt.ItemFlag.ItemIsEditable), row in enabled)
+                        self.assertEqual(bool(dialog.table.item(row, 3).flags() & Qt.ItemFlag.ItemIsEditable), per_point)
 
     def test_shared_modes_have_flat_roofs_and_save_relative_m(self):
         for mode, h, roof in (("average", 8, 20), ("highest", 8, 22),
@@ -69,7 +69,7 @@ class BuildingHeightModesTests(unittest.TestCase):
                 self.assertEqual(dialog.table.horizontalHeaderItem(3).text(), "Roof Z (m)")
                 self.assertEqual([float(dialog.table.item(row, 3).text()) for row in range(3)], [roof] * 3)
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                 self.assertEqual([row[4] for row in vertex_rows(dialog.geometry, BUILDING)],
                                  [roof - 10, roof - 12, roof - 14])
 
@@ -81,7 +81,7 @@ class BuildingHeightModesTests(unittest.TestCase):
         dialog.table.item(0, 2).setText("20")
         self.assertEqual(roof_levels(dialog), [25, 16, 19])
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual(vertex_rows(dialog.geometry, BUILDING)[0], (0, 0, 0, 20, 5))
         set_mode(dialog, "individual")
         self.assertEqual([float(dialog.table.item(row, 3).text()) for row in range(3)], [5, 4, 5])
@@ -105,7 +105,7 @@ class BuildingHeightModesTests(unittest.TestCase):
         set_mode(dialog, "absolute_individual")
         dialog.show()
         APP.processEvents()
-        for commit in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Tab):
+        for commit in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Tab):
             before = roof_levels(dialog)
             item = dialog.table.item(0, 3)
             dialog.table.setCurrentItem(item)
@@ -117,7 +117,7 @@ class BuildingHeightModesTests(unittest.TestCase):
             self.assertEqual(roof_levels(dialog), before)
             QTest.keyClick(editor, commit)
             APP.processEvents()
-            self.assertEqual(roof_levels(dialog), before if commit == Qt.Key_Escape else [30, 16, 19])
+            self.assertEqual(roof_levels(dialog), before if commit == Qt.Key.Key_Escape else [30, 16, 19])
 
     def test_absolute_roof_below_ground_rejected_but_negative_elevations_allowed(self):
         for mode in ("absolute", "absolute_individual"):
@@ -129,14 +129,14 @@ class BuildingHeightModesTests(unittest.TestCase):
                     dialog.table.item(0, 3).setText("9")
                 self.assertFalse(dialog.building_preview.vertices)
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Rejected)
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
                 self.assertIn("below", dialog.error.text())
         dialog = draft(self, [(ring, x, y, -30, 5) for ring, x, y, _, _ in ROWS])
         set_mode(dialog, "absolute")
         dialog.height_value.setValue(-20)
         self.assertEqual(roof_levels(dialog), [-20] * 3)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual([row[4] for row in vertex_rows(dialog.geometry, BUILDING)], [10] * 3)
 
     def test_legacy_inferred_absolute_roof_requires_explicit_ground(self):
@@ -154,11 +154,11 @@ class BuildingHeightModesTests(unittest.TestCase):
                 dialog = draft(self, feature=feature)
                 self.assertFalse(dialog.building_preview.vertices)
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Rejected)
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
                 for row in range(3):
                     dialog.table.item(row, 2).setText("10")
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                 saved = vertex_rows(dialog.geometry, BUILDING)
                 self.assertEqual([row[3] + row[4] for row in saved],
                                  [30] * 3 if mode == "absolute" else [13, 16, 19])
@@ -178,7 +178,7 @@ class BuildingHeightPersistenceTests(ModelFixture):
                 for row, roof in enumerate((30, 32, 34)):
                     dialog.table.item(row, 3).setText(str(roof))
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             feature = QgsFeature(layer.fields())
             feature["object_id"], feature["name"], feature["enabled"] = new_id(), mode, 1
             for name, value in dialog.object_attributes().items():

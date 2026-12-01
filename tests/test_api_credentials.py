@@ -30,7 +30,7 @@ class ApiCredentialStoreTests(unittest.TestCase):
                 assert database.is_relative_to(root.resolve()), database
                 assert manager.setMasterPassword("temporary-acalc-test-master-password", True)
                 credentials = QgisCredentialStore(manager)
-                settings = QSettings(str(root / "connections.ini"), QSettings.IniFormat)
+                settings = QSettings(str(root / "connections.ini"), QSettings.Format.IniFormat)
                 store = ApiConnectionStore(settings, credentials)
                 first_key = "synthetic-acalc-test-key-first"
                 replacement_key = "synthetic-acalc-test-key-replacement"

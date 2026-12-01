@@ -65,7 +65,7 @@ class SurfaceMaterialEditorTests(ModelFixture):
                     self.assertEqual(dialog.absorption_preview.item(0, 7).text(), "1")
                     self.assertIn("Synthetic material reference", dialog.absorption_status.text())
                     dialog.validate()
-                    self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                    self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                     return dialog.result()
 
                 with patch.object(FeatureDialog, "exec", create):
@@ -191,7 +191,7 @@ class SurfaceMaterialEditorTests(ModelFixture):
             self.plugin.delete_spectrum()
         self.plugin.commit_layer(layer)
         self.assertEqual(self.store.spectrum_usage(self.material_id)[0]["count"], 1)
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
             with self.assertRaisesRegex(ModelError, "used by"):
                 self.plugin.delete_spectrum()
         layer.startEditing()

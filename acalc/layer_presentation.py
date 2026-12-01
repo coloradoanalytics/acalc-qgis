@@ -69,7 +69,7 @@ class LayerPresentation(QObject):
             indicator.deleteLater()
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.MouseButtonDblClick and event.button() == Qt.LeftButton:
+        if event.type() == QEvent.Type.MouseButtonDblClick and event.button() == Qt.MouseButton.LeftButton:
             layer = self.view.layerForIndex(self.view.indexAt(event.pos()))
             if layer is not None:
                 controller = self.controller

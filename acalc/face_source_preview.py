@@ -12,6 +12,11 @@ from qgis.PyQt.QtWidgets import QSizePolicy, QWidget
 from .units import length_factor
 
 
+def _local_pos(event):
+    """Mouse position as QPointF: Qt 6 removed QMouseEvent.localPos()."""
+    return event.position() if hasattr(event, "position") else event.localPos()
+
+
 class FaceSourcePreview(QWidget):
     source_selected = pyqtSignal(int)
     rectangle_changed = pyqtSignal(int, object)
@@ -29,9 +34,9 @@ class FaceSourcePreview(QWidget):
         self._zoom = 1.0
         self._pan = QPointF()
         self.setMinimumSize(280, 220)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName('2D building face source editor')
         self.setAccessibleDescription('The selected source is highlighted. Other sources are grey. '
                                       'Drag a point marker or anywhere inside an area source to select and move it, '
@@ -122,7 +127,7 @@ class FaceSourcePreview(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         canvas = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         painter.setPen(QPen(QColor('#d6dfe8'), 1))
         painter.setBrush(QColor('#f4f7fa'))
@@ -132,7 +137,7 @@ class FaceSourcePreview(QWidget):
         bounds = self.face_bounds()
         screen = boundary.boundingRect()
         painter.setBrush(QColor('#ffffff'))
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(boundary)
         step = self._grid_step(max(bounds.width(), bounds.height()) / self.factor) * self.factor
         xs = [i * step for i in range(math.ceil(bounds.left() / step), math.floor(bounds.right() / step) + 1)]
@@ -140,23 +145,23 @@ class FaceSourcePreview(QWidget):
         painter.save()
         clip = QPainterPath()
         clip.addPolygon(boundary)
-        painter.setClipPath(clip, Qt.IntersectClip)
+        painter.setClipPath(clip, Qt.ClipOperation.IntersectClip)
         painter.setPen(QPen(QColor('#e5ebf0'), 1))
         for x in xs:
             painter.drawLine(self.face_to_screen(x, bounds.top()), self.face_to_screen(x, bounds.bottom()))
         for y in ys:
             painter.drawLine(self.face_to_screen(bounds.left(), y), self.face_to_screen(bounds.right(), y))
         painter.restore()
-        painter.setBrush(Qt.NoBrush)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(QColor('#6c8091'), 1.5))
         painter.drawPolygon(boundary)
         painter.setPen(QColor('#56697b'))
         for x in xs:
             point = self.face_to_screen(x, bounds.top())
-            painter.drawText(QRectF(point.x() - 35, screen.top() - 26, 70, 22), Qt.AlignCenter, f'{x/self.factor:g}')
+            painter.drawText(QRectF(point.x() - 35, screen.top() - 26, 70, 22), Qt.AlignmentFlag.AlignCenter, f'{x/self.factor:g}')
         for y in ys:
             point = self.face_to_screen(bounds.left(), y)
-            painter.drawText(QRectF(screen.left() - 57, point.y() - 11, 48, 22), Qt.AlignRight | Qt.AlignVCenter, f'{y/self.factor:g}')
+            painter.drawText(QRectF(screen.left() - 57, point.y() - 11, 48, 22), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f'{y/self.factor:g}')
         for source in self._draw_order():
             rectangle = self.source_rect(source)
             selected = source['row'] == self.selected_row
@@ -164,7 +169,7 @@ class FaceSourcePreview(QWidget):
             fill = '#f8d6d0' if selected and invalid else '#ffc36a' if selected else '#cbd5de'
             stroke = '#ba4232' if selected and invalid else '#a85010' if selected else '#8093a4'
             painter.setBrush(QColor(fill))
-            painter.setPen(QPen(QColor(stroke), 2.5 if selected else 1, Qt.DashLine if invalid else Qt.SolidLine))
+            painter.setPen(QPen(QColor(stroke), 2.5 if selected else 1, Qt.PenStyle.DashLine if invalid else Qt.PenStyle.SolidLine))
             point = source.get('type') == 'point'
             if point:
                 painter.drawEllipse(rectangle)
@@ -175,13 +180,13 @@ class FaceSourcePreview(QWidget):
                 painter.drawRect(rectangle)
             painter.setPen(QColor('#692f08' if selected else '#526575'))
             if point:
-                label = painter.fontMetrics().elidedText(source['name'], Qt.ElideRight, max(0, int(canvas.right() - rectangle.right() - 12)))
+                label = painter.fontMetrics().elidedText(source['name'], Qt.TextElideMode.ElideRight, max(0, int(canvas.right() - rectangle.right() - 12)))
                 painter.drawText(rectangle.center() + QPointF(11, -7), label)
                 continue
             label_bounds = rectangle.adjusted(6, 3, -6, -3)
             if label_bounds.width() > 25 and label_bounds.height() >= painter.fontMetrics().height():
-                label = painter.fontMetrics().elidedText(source['name'], Qt.ElideRight, int(label_bounds.width()))
-                painter.drawText(label_bounds, Qt.AlignCenter, label)
+                label = painter.fontMetrics().elidedText(source['name'], Qt.TextElideMode.ElideRight, int(label_bounds.width()))
+                painter.drawText(label_bounds, Qt.AlignmentFlag.AlignCenter, label)
         origin = self.face_to_screen(0, 0)
         painter.setPen(QPen(QColor('#234d6c'), 1.5))
         painter.setBrush(QColor('#ffffff'))
@@ -198,44 +203,44 @@ class FaceSourcePreview(QWidget):
         if self._drag or self._pan_drag:
             event.accept()
             return
-        if event.button() == Qt.LeftButton:
-            handle = self.handle_at(event.localPos())
-            row = self.selected_row if handle else self.source_at(event.localPos())
+        if event.button() == Qt.MouseButton.LeftButton:
+            handle = self.handle_at(_local_pos(event))
+            row = self.selected_row if handle else self.source_at(_local_pos(event))
             if row is not None:
                 self.source_selected.emit(row)
                 source = next(s for s in self.sources if s['row'] == row)
-                mode = self.handle_at(event.localPos()) or 'move'
+                mode = self.handle_at(_local_pos(event)) or 'move'
                 self._drag = dict(source=dict(source), mode=mode,
-                                  start=event.localPos(), scale=self._transform()[1])
-                self.setFocus(Qt.MouseFocusReason)
-                self.setCursor(Qt.ClosedHandCursor if mode == 'move' else Qt.SizeFDiagCursor)
+                                  start=_local_pos(event), scale=self._transform()[1])
+                self.setFocus(Qt.FocusReason.MouseFocusReason)
+                self.setCursor(Qt.CursorShape.ClosedHandCursor if mode == 'move' else Qt.CursorShape.SizeFDiagCursor)
                 event.accept()
                 return
-        if event.button() in (Qt.LeftButton, Qt.MiddleButton):
-            self._pan_drag = dict(start=event.localPos(), pan=QPointF(self._pan), button=event.button())
-            self.setFocus(Qt.MouseFocusReason)
-            self.setCursor(Qt.ClosedHandCursor)
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+            self._pan_drag = dict(start=_local_pos(event), pan=QPointF(self._pan), button=event.button())
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
         if self._pan_drag and event.buttons() & self._pan_drag['button']:
-            self._pan = self._pan_drag['pan'] + event.localPos() - self._pan_drag['start']
+            self._pan = self._pan_drag['pan'] + _local_pos(event) - self._pan_drag['start']
             self.update()
             event.accept()
             return
-        if self._drag and event.buttons() & Qt.LeftButton:
-            self._drag_to(event.localPos())
+        if self._drag and event.buttons() & Qt.MouseButton.LeftButton:
+            self._drag_to(_local_pos(event))
             event.accept()
             return
-        handle = self.handle_at(event.localPos())
+        handle = self.handle_at(_local_pos(event))
         if handle:
-            self.setCursor(Qt.SizeFDiagCursor)
+            self.setCursor(Qt.CursorShape.SizeFDiagCursor)
             self.setToolTip(f'Drag to resize the source · 0.01 {self.input_unit} grid')
             return
-        row = self.source_at(event.localPos())
-        self.setCursor(Qt.OpenHandCursor)
+        row = self.source_at(_local_pos(event))
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         source = next((s for s in self.sources if s['row'] == row), None)
         detail = ''
         if source:
@@ -248,16 +253,16 @@ class FaceSourcePreview(QWidget):
 
     def mouseReleaseEvent(self, event):
         if self._pan_drag and event.button() == self._pan_drag['button']:
-            self._pan = self._pan_drag['pan'] + event.localPos() - self._pan_drag['start']
+            self._pan = self._pan_drag['pan'] + _local_pos(event) - self._pan_drag['start']
             self._pan_drag = None
-            self.setCursor(Qt.OpenHandCursor)
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.update()
             event.accept()
             return
-        if event.button() == Qt.LeftButton and self._drag:
-            self._drag_to(event.localPos())
+        if event.button() == Qt.MouseButton.LeftButton and self._drag:
+            self._drag_to(_local_pos(event))
             self._drag = None
-            self.setCursor(Qt.ArrowCursor)
+            self.setCursor(Qt.CursorShape.ArrowCursor)
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -275,25 +280,25 @@ class FaceSourcePreview(QWidget):
         event.accept()
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape and self._pan_drag:
+        if event.key() == Qt.Key.Key_Escape and self._pan_drag:
             self._pan = self._pan_drag['pan']
             self._pan_drag = None
-            self.setCursor(Qt.OpenHandCursor)
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
             self.update()
             event.accept()
             return
-        if event.key() == Qt.Key_Home and not self._drag and not self._pan_drag:
+        if event.key() == Qt.Key.Key_Home and not self._drag and not self._pan_drag:
             self._zoom = 1.0
             self._pan = QPointF()
             self.update()
             event.accept()
             return
-        if event.key() == Qt.Key_Escape and self._drag:
+        if event.key() == Qt.Key.Key_Escape and self._drag:
             source = self._drag['source']
             self._drag = None
             keys = ('x_m', 'y_m') if source.get('type') == 'point' else ('x_m', 'y_m', 'width_m', 'height_m')
             self.rectangle_changed.emit(source['row'], {key: source[key] for key in keys})
-            self.setCursor(Qt.ArrowCursor)
+            self.setCursor(Qt.CursorShape.ArrowCursor)
             event.accept()
             return
         super().keyPressEvent(event)

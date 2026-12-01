@@ -56,7 +56,7 @@ class RemoteConnectionTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.settings_path = self.directory.name + "/engines.ini"
-        self.settings = QSettings(self.settings_path, QSettings.IniFormat)
+        self.settings = QSettings(self.settings_path, QSettings.Format.IniFormat)
         self.credentials = FakeCredentials()
         self.store = ApiConnectionStore(self.settings, self.credentials)
         self.widgets = []
@@ -132,8 +132,8 @@ class RemoteConnectionTests(unittest.TestCase):
         self.assertTrue(editor.remote_fields.isHidden())
         self.assertFalse(editor.local_note.isHidden())
         editor.name.setText("Local calculation")
-        editor.buttons.button(QDialogButtonBox.Save).click()
-        self.assertEqual(editor.result(), QDialog.Accepted)
+        editor.buttons.button(QDialogButtonBox.StandardButton.Save).click()
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted)
         saved = editor.saved_connection
         self.assertEqual(saved["base_url"], LOCAL_BASE_URL)
         self.assertNotIn("authcfg", saved)
@@ -147,7 +147,7 @@ class RemoteConnectionTests(unittest.TestCase):
         editor.mode.setCurrentIndex(editor.mode.findData("remote"))
         editor.base_url.setText("https://remote.example.test/")
         editor.client_key.setText("private-client-key")
-        self.assertEqual(editor.client_key.echoMode(), QLineEdit.Password)
+        self.assertEqual(editor.client_key.echoMode(), QLineEdit.EchoMode.Password)
         editor._save()
         saved = editor.saved_connection
         self.assertEqual(saved["base_url"], "https://remote.example.test")
@@ -175,7 +175,7 @@ class RemoteConnectionTests(unittest.TestCase):
             editor._save()
         self.assertIn("Unlock", editor.status.text())
         self.assertEqual(self.store.connections(), [])
-        self.assertEqual(editor.result(), QDialog.Rejected)
+        self.assertEqual(editor.result(), QDialog.DialogCode.Rejected)
 
     def test_draft_test_never_saves_endpoint_key_or_successful_cache(self):
         saved = self.remote()
@@ -235,11 +235,11 @@ class RemoteConnectionTests(unittest.TestCase):
     def test_delete_confirmation_cancel_then_accept_removes_key(self):
         saved = self.remote()
         page, _ = self.page()
-        with patch("acalc.api_settings_ui.QMessageBox.question", return_value=QMessageBox.No):
+        with patch("acalc.api_settings_ui.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             page.delete_action.trigger()
         self.assertEqual(self.store.get(saved["id"]), saved)
         self.assertEqual(self.credentials.removed, [])
-        with patch("acalc.api_settings_ui.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.api_settings_ui.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             page.delete_action.trigger()
         self.assertEqual(self.store.connections(), [])
         self.assertEqual(self.credentials.removed, [saved["authcfg"]])

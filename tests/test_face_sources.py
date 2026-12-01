@@ -68,17 +68,17 @@ class FaceSourceTests(ModelFixture):
         east = p._project((10, 4, 3), camera, scale, origin)[0].toPoint()
         self.assertEqual(p.face_at(east), 'wall:1:2')
         original = p.grab().toImage()
-        QTest.mouseClick(p, Qt.LeftButton, pos=east)
+        QTest.mouseClick(p, Qt.MouseButton.LeftButton, pos=east)
         APP.processEvents()
         self.assertEqual(p.selected_face, 'wall:1:2')
         self.assertNotEqual(p.grab().toImage(), original)
-        QTest.mousePress(p, Qt.LeftButton, pos=east)
-        QApplication.sendEvent(p, QMouseEvent(QEvent.MouseMove, east + QPoint(30, 20),
-                                             Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
-        QTest.mouseRelease(p, Qt.LeftButton, pos=east + QPoint(30, 20))
+        QTest.mousePress(p, Qt.MouseButton.LeftButton, pos=east)
+        QApplication.sendEvent(p, QMouseEvent(QEvent.Type.MouseMove, QPointF(east + QPoint(30, 20)),
+                                             Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+        QTest.mouseRelease(p, Qt.MouseButton.LeftButton, pos=east + QPoint(30, 20))
         self.assertEqual(p.selected_face, 'wall:1:2')
         p.reset_view()
-        QTest.mouseClick(p, Qt.LeftButton, pos=QPoint(5, 5))
+        QTest.mouseClick(p, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
         self.assertIsNone(p.selected_face)
         p.set_sources([rectangle()])
         with_sources = p.grab().toImage()
@@ -96,19 +96,19 @@ class FaceSourceTests(ModelFixture):
         self.store.add_spectrum('Absorption', spectrum_definition('absorption', [0.5]*8))
         editor = FaceSourcesDialog(None, 'wall:0:1', p.faces, 4, [], self.store.spectra())
         self.addCleanup(editor.close)
-        QTest.mouseClick(editor.add_button, Qt.LeftButton)
+        QTest.mouseClick(editor.add_button, Qt.MouseButton.LeftButton)
         self.assertEqual(editor.table.rowCount(), 1)
         self.assertEqual(editor.table.cellWidget(0, 5).count(), 2)
         editor.table.cellWidget(0, 5).setCurrentIndex(1)
         editor.table.cellWidget(0, 1).setValue(2)
         editor.table.cellWidget(0, 3).setValue(30)
         editor.validate()
-        self.assertNotEqual(editor.result(), QDialog.Accepted)
+        self.assertNotEqual(editor.result(), QDialog.DialogCode.Accepted)
         self.assertIn('fit entirely', editor.error.text())
         editor.table.cellWidget(0, 3).setValue(3)
         editor.add_source(rectangle(name='Grille', y_m=3))
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted)
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted)
         self.assertEqual(len(editor.sources), 2)
         self.assertEqual(editor.sources[0]['spectrum_id'], power)
         self.assertEqual(editor.sources[0]['x_m'], 2)
@@ -132,14 +132,14 @@ class FaceSourceTests(ModelFixture):
                      else view.handle_rects(source)['resize'].center())
             scale = view._transform()[1]
             end = start + QPointF(dx * scale, dy * scale)
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseButtonPress, start,
-                                                     Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseMove, end,
-                                                     Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseButtonPress, start,
+                                                     Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseMove, end,
+                                                     Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
             if cancel:
-                QTest.keyClick(view, Qt.Key_Escape)
-            QApplication.sendEvent(view, QMouseEvent(QEvent.MouseButtonRelease, end,
-                                                     Qt.LeftButton, Qt.NoButton, Qt.NoModifier))
+                QTest.keyClick(view, Qt.Key.Key_Escape)
+            QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseButtonRelease, end,
+                                                     Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
             APP.processEvents()
 
         drag('move', 1.234, -0.567)
@@ -164,7 +164,7 @@ class FaceSourceTests(ModelFixture):
         drag('move', -20, -20)
         self.assertEqual((editor.draft_source(0)['x_m'], editor.draft_source(0)['y_m']), (0,0))
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted, editor.error.text())
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted, editor.error.text())
         self.assertEqual(editor.sources[0]['width_m'], 1)
         self.assertEqual(original['x_m'], 1)
 
@@ -181,16 +181,16 @@ class FaceSourceTests(ModelFixture):
         self.assertTrue(all(f.singleStep() == 0.01 for f in fields))
         fields[0].setFocus()
         for previous, target in zip(fields, fields[1:]):
-            QTest.keyClick(previous, Qt.Key_Tab)
+            QTest.keyClick(previous, Qt.Key.Key_Tab)
             APP.processEvents()
             self.assertTrue(target.hasFocus())
             self.assertEqual(target.lineEdit().selectedText(), target.text())
-        QTest.keyClick(fields[3], Qt.Key_Backtab)
+        QTest.keyClick(fields[3], Qt.Key.Key_Backtab)
         APP.processEvents()
         self.assertTrue(fields[2].hasFocus())
         self.assertEqual(fields[2].lineEdit().selectedText(), '3.456')
         QTest.keyClicks(fields[2], '2.50')
-        QTest.keyClick(fields[2], Qt.Key_Tab)
+        QTest.keyClick(fields[2], Qt.Key.Key_Tab)
         APP.processEvents()
         self.assertEqual(fields[2].value(), 2.5)
         self.assertEqual([editor.spectrum_preview.item(0,i).text() for i in range(8)], ['']*8)
@@ -218,7 +218,7 @@ class FaceSourceTests(ModelFixture):
         # Inactive objects remain visible, while the active one has a distinct fill.
         self.assertNotEqual(image.pixelColor(view.face_to_screen(1.3, 1.3).toPoint()),
                             image.pixelColor(view.face_to_screen(6.3, 2.3).toPoint()))
-        QTest.mouseClick(view, Qt.LeftButton, pos=first_position)
+        QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=first_position)
         self.assertEqual(editor.table.currentRow(), 0)
         self.assertEqual(view.selected_row, 0)
         self.assertIn('Vent A', editor.preview_status.text())
@@ -236,7 +236,7 @@ class FaceSourceTests(ModelFixture):
         self.assertIn('fit entirely', editor.preview_status.text())
         editor.table.cellWidget(1, 3).setValue(2)
         self.assertFalse(view.invalid_rows)
-        QTest.mouseClick(editor.remove_button, Qt.LeftButton)
+        QTest.mouseClick(editor.remove_button, Qt.MouseButton.LeftButton)
         self.assertEqual(len(view.sources), 1)
         self.assertIsNone(view.source_at(view.face_to_screen(7, 3)))
         # Draft edits and selection must not mutate the caller's source records.
@@ -291,7 +291,7 @@ class FaceSourceTests(ModelFixture):
             self.assertEqual(len(dialog.building_preview.source_polygons), 1)
             self.assertTrue(all(not b.isEnabled() for b in dialog.vertex_buttons))
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             return dialog.result()
 
         with patch.object(FeatureDialog, 'exec', create):

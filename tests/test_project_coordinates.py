@@ -109,7 +109,7 @@ class ProjectCoordinatesTests(ModelFixture):
         dialog.apply_raster_elevations([6.096])
         self.assertEqual(float(dialog.table.item(0, 2).text()), 20)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         row = vertex_rows(dialog.geometry, kind)[0]
         for actual, expected in zip(row, (0, 30.48, 60.96, 6.096, 1.524)):
             self.assertAlmostEqual(actual, expected)
@@ -123,7 +123,7 @@ class ProjectCoordinatesTests(ModelFixture):
         dialog.height_mode.setCurrentIndex(dialog.height_mode.findData('absolute'))
         dialog.height_value.setValue(1510)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         for row in vertex_rows(dialog.geometry, kind):
             self.assertAlmostEqual(row[3]+row[4], 1510, places=5)
         area = FeatureDialog(None, LAYER_TYPES['area_receiver'], 'metre', elevation_unit='ft')
@@ -154,7 +154,7 @@ class ProjectCoordinatesTests(ModelFixture):
             dialog = ProjectCoordinatesDialog(plugin.dock, self.store)
             dialog.crs.setCrs(self.feet_crs())
             dialog.elevation_units.setCurrentIndex(dialog.elevation_units.findData('ft'))
-            with patch('acalc.plugin.ProjectCoordinatesDialog', return_value=dialog), patch.object(dialog, 'exec', return_value=QDialog.Accepted):
+            with patch('acalc.plugin.ProjectCoordinatesDialog', return_value=dialog), patch.object(dialog, 'exec', return_value=QDialog.DialogCode.Accepted):
                 plugin.dock.coordinates_button.click()
             self.assertEqual(elevation_unit(self.store), 'ft', plugin.dock.status.text())
             self.assertEqual(plugin.layers[record['layer_id']].crs().mapUnits(), self.feet_crs().mapUnits())
@@ -211,7 +211,7 @@ class ProjectCoordinatesTests(ModelFixture):
                     dialog.table.removeRow(0)
                     self.assertEqual([float(dialog.table.item(0, i).text()) for i in (0, 1)], [100, 200])
                     dialog.validate()
-                    self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                    self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                     self.assertEqual(vertex_rows(dialog.geometry, LAYER_TYPES['point_source'])[0][1:3], (100, 200))
                     area = FeatureDialog(None, LAYER_TYPES['area_receiver'], metadata['horizontal_unit'],
                         horizontal_scale=scale, elevation_unit=vertical)

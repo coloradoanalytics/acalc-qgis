@@ -12,7 +12,7 @@ from .units import LengthSpinBox, elevation_unit
 class DialogNote(QLabel):
     def __init__(self, text=""):
         super().__init__(text)
-        self.setTextFormat(Qt.PlainText)
+        self.setTextFormat(Qt.TextFormat.PlainText)
         self.setWordWrap(True)
 
     def resizeEvent(self, event):
@@ -40,7 +40,7 @@ class SetLayerZDialog(QDialog):
         form.addRow("Ground Z", self.value)
         self.raster = QComboBox()
         self.raster.setMinimumContentsLength(20)
-        self.raster.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.raster.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         for record in available_elevation_rasters(store.elevation_rasters()):
             self.raster.addItem(record["name"], record)
         form.addRow("Elevation raster", self.raster)
@@ -57,8 +57,8 @@ class SetLayerZDialog(QDialog):
         self.error = DialogNote()
         self.error.setStyleSheet("color: #c24f36;")
         layout.addWidget(self.error)
-        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.buttons.button(QDialogButtonBox.Ok).setText("Apply to layer")
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Apply to layer")
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
@@ -68,7 +68,7 @@ class SetLayerZDialog(QDialog):
     def select_raster(self):
         dialog = RasterSelectionDialog(self)
         try:
-            if dialog.exec() == QDialog.Accepted:
+            if dialog.exec() == QDialog.DialogCode.Accepted:
                 record = dialog.selected_raster()
                 self.raster.addItem(record['name'], record)
                 self.raster.setCurrentIndex(self.raster.count() - 1)
@@ -82,7 +82,7 @@ class SetLayerZDialog(QDialog):
         self.value.setEnabled(not raster)
         self.raster.setEnabled(raster and self.raster.count() > 0)
         self.raster_hint.setVisible(raster)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(not raster or self.raster.count() > 0)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not raster or self.raster.count() > 0)
         self.error.clear()
 
     def options(self):

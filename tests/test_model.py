@@ -38,8 +38,8 @@ if _OWNS_APP:
     atexit.register(APP.exitQgis)
 # Never change the real user's application settings during headless tests.
 SETTINGS_DIR = tempfile.TemporaryDirectory()
-QSettings.setDefaultFormat(QSettings.IniFormat)
-QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, SETTINGS_DIR.name)
+QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_DIR.name)
 APP.setOrganizationName("AcalcTests")
 APP.setApplicationName("AcalcTests")
 
@@ -233,7 +233,7 @@ class PluginTests(ModelFixture):
         APP.processEvents()
         dock = self.plugin.dock
         self.assertEqual(dock.current_kind, "point_source")
-        self.assertEqual(dock.features.selectedItems()[0].data(Qt.UserRole), feature.id())
+        self.assertEqual(dock.features.selectedItems()[0].data(Qt.ItemDataRole.UserRole), feature.id())
         dock.features.clearSelection()
         self.assertEqual(layer.selectedFeatureCount(), 0)
         dock.features.selectRow(0)
@@ -321,21 +321,21 @@ class PluginTests(ModelFixture):
         self.plugin.open_project(self.path)
         layer = self.plugin.layers[record["layer_id"]]
         feature = add_feature(layer, LAYER_TYPES["point_receiver"])
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Cancel):
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel):
             self.assertFalse(self.plugin.close_project())
         self.assertTrue(layer.isModified())
         layer.changeGeometry(feature.id(), QgsGeometry.fromWkt("POINT ZM (1 2 3 -1)"))
         with self.assertRaises(ModelError):
             self.plugin.commit_layer(layer)
         self.assertTrue(layer.isModified())
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Discard):
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard):
             self.assertTrue(self.plugin.close_project())
 
     def test_config_dock_membership_and_saved_qgis_project_reuse(self):
         record = self.store.add_layer("building", "Buildings")
         self.plugin.open_project(self.path)
         self.plugin.dock.show_view("project")
-        next(self.plugin.dock.member_items()).setCheckState(0, Qt.Checked)
+        next(self.plugin.dock.member_items()).setCheckState(0, Qt.CheckState.Checked)
         self.assertEqual(self.store.variants()[0]["definition"]["layer_ids"], [record["layer_id"]])
         qgs = str(Path(self.directory.name) / "map.qgz")
         self.assertTrue(QgsProject.instance().write(qgs))

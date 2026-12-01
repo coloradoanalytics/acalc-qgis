@@ -1,12 +1,13 @@
 # Acalc for QGIS releases
 
-Download the versioned plugin installer and keep it zipped. In QGIS 3.34–3.99,
+Download the versioned plugin installer and keep it zipped. In QGIS 3.34–3.99 or QGIS 4,
 use **Plugins → Manage and Install Plugins → Install from ZIP**. QGIS supplies
 Python/GDAL; no extra Python packages are required.
 
 | Version | Plugin installer | Verification and installation |
 | --- | --- | --- |
-| **0.8.4 (current)** | [acalc-qgis-0.8.4.zip](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.8.4/acalc-qgis-0.8.4.zip) | [Install notes](0.8.4/README.md) · [SHA256SUMS](0.8.4/SHA256SUMS) · [BUILD-INFO.json](0.8.4/BUILD-INFO.json) |
+| **0.9.0 (current)** | [acalc-qgis-0.9.0.zip](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.9.0/acalc-qgis-0.9.0.zip) | [Install notes](0.9.0/README.md) · [SHA256SUMS](0.9.0/SHA256SUMS) · [BUILD-INFO.json](0.9.0/BUILD-INFO.json) |
+| 0.8.4 | [acalc-qgis-0.8.4.zip](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.8.4/acalc-qgis-0.8.4.zip) | [Install notes](0.8.4/README.md) · [SHA256SUMS](0.8.4/SHA256SUMS) · [BUILD-INFO.json](0.8.4/BUILD-INFO.json) |
 
 The `releases/<version>/` directory contains the versioned artifact,
 `SHA256SUMS`, `BUILD-INFO.json` and installation README. Only the latest version

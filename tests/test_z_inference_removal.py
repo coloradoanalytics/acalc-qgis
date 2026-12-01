@@ -74,7 +74,7 @@ class ZInferenceRemovalTests(ModelFixture):
                 self.addCleanup(dialog.close)
                 self.assertTrue(all(dialog.table.item(row, 2).text() == '' for row in range(dialog.table.rowCount())))
                 dialog.validate()
-                self.assertEqual(dialog.result(), QDialog.Rejected)
+                self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
             with backup.connection(readonly=True) as db:
                 columns = {row['name'] for row in db.execute(f'PRAGMA table_info("{record["table_name"]}")')}
                 self.assertEqual('infer_z' in columns, kind.elevation)
@@ -89,7 +89,7 @@ class ZInferenceRemovalTests(ModelFixture):
             feature = next(layer.getFeatures())
             self.assertEqual((feature['object_id'], bytes(feature.geometry().asWkb())), originals[record['layer_id']])
             if LAYER_TYPES[record['feature_type']].ground_points:
-                self.assertIn(str(feature['ground_mode']), ('NULL', 'per_point'))
+                self.assertIn(str(feature['ground_mode']), ('NULL', 'None', 'per_point'))  # QGIS 4 reads NULL as None
 
     def test_failed_migration_rolls_back_column_removal_and_keeps_backup(self):
         self.objects()

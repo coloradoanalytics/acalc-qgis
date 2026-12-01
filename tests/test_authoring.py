@@ -51,10 +51,10 @@ class AuthoringTests(ModelFixture):
             self.assertEqual(dialog.height_mode.count(),6)
             dialog.height_value.setValue(8)
             dialog.height_mode.setCurrentIndex(dialog.height_mode.findData(mode))
-            self.assertFalse(dialog.table.item(0,3).flags() & Qt.ItemIsEditable)
+            self.assertFalse(dialog.table.item(0,3).flags() & Qt.ItemFlag.ItemIsEditable)
             self.assertEqual(float(dialog.table.item(0,3).text()),roof)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             self.assertEqual([r[3]+r[4] for r in vertex_rows(dialog.geometry,dialog.kind)],[roof]*3)
             self.assertEqual(dialog.geometry.constGet().numInteriorRings(),0)
             dialog.height_mode.setCurrentIndex(dialog.height_mode.findData('individual'))
@@ -64,13 +64,13 @@ class AuthoringTests(ModelFixture):
         dialog.height_mode.setCurrentIndex(dialog.height_mode.findData('lowest'))
         dialog.height_value.setValue(1)
         dialog.validate()
-        self.assertEqual(dialog.result(),QDialog.Rejected)
+        self.assertEqual(dialog.result(),QDialog.DialogCode.Rejected)
         self.assertIn('below',dialog.error.text())
         self.assertEqual(dialog.ground_mode.findData('terrain'), -1)
-        self.assertTrue(dialog.table.item(0,2).flags() & Qt.ItemIsEnabled)
+        self.assertTrue(dialog.table.item(0,2).flags() & Qt.ItemFlag.ItemIsEnabled)
         dialog.height_value.setValue(8)
         dialog.validate()
-        self.assertEqual(dialog.result(),QDialog.Accepted)
+        self.assertEqual(dialog.result(),QDialog.DialogCode.Accepted)
         self.assertEqual(dialog.object_attributes(),{'ground_mode':'per_point','height_mode':'lowest','height_value':8,'reflection_coefficient':None,'absorption_spectrum_id':None})
 
     def test_all_objects_have_no_inclusion_control_and_share_ground_modes(self):
@@ -83,7 +83,7 @@ class AuthoringTests(ModelFixture):
                 continue
             self.assertEqual(dialog.ground_mode.findData('terrain'), -1)
             dialog.ground_mode.setCurrentIndex(dialog.ground_mode.findData('per_point'))
-            self.assertTrue(dialog.table.item(0,2).flags() & Qt.ItemIsEditable)
+            self.assertTrue(dialog.table.item(0,2).flags() & Qt.ItemFlag.ItemIsEditable)
             dialog.close()
 
     def test_object_options_persist_with_undo_and_save_buttons_track_dirty_state(self):
@@ -130,22 +130,22 @@ class AuthoringTests(ModelFixture):
         self.assertEqual((table.rowCount(),table.columnCount()),(2,8))
         table.setCurrentCell(0,0)
         QApplication.clipboard().setText('1\t2\t3\t4\t5\t6\t7\t8')
-        QTest.keyClick(table,Qt.Key_V,Qt.ControlModifier)
+        QTest.keyClick(table,Qt.Key.Key_V,Qt.KeyboardModifier.ControlModifier)
         self.assertEqual([table.item(0,c).text() for c in range(8)],[str(i) for i in range(1,9)])
         table.setCurrentCell(0,0); table.editItem(table.item(0,0)); APP.processEvents()
         editor=QApplication.focusWidget()
-        editor.selectAll(); QTest.keyClicks(editor,'25'); QTest.keyClick(editor,Qt.Key_Tab); APP.processEvents()
+        editor.selectAll(); QTest.keyClicks(editor,'25'); QTest.keyClick(editor,Qt.Key.Key_Tab); APP.processEvents()
         self.assertEqual(table.item(0,0).text(),'25')
         self.assertEqual(table.currentColumn(),1)
         editor=QApplication.focusWidget()
         QApplication.clipboard().setText('12\t13\t14\t15\t16\t17\t18')
-        QTest.keyClick(editor,Qt.Key_V,Qt.ControlModifier); APP.processEvents()
+        QTest.keyClick(editor,Qt.Key.Key_V,Qt.KeyboardModifier.ControlModifier); APP.processEvents()
         self.assertEqual(table.item(0,7).text(),'18')
         table.setRangeSelected(__import__('qgis.PyQt.QtWidgets',fromlist=['QTableWidgetSelectionRange']).QTableWidgetSelectionRange(0,0,0,7),True)
-        QTest.keyClick(table,Qt.Key_C,Qt.ControlModifier)
+        QTest.keyClick(table,Qt.Key.Key_C,Qt.KeyboardModifier.ControlModifier)
         self.assertEqual(QApplication.clipboard().text(),'25\t12\t13\t14\t15\t16\t17\t18')
         dialog.validate()
-        self.assertEqual(dialog.result(),QDialog.Accepted)
+        self.assertEqual(dialog.result(),QDialog.DialogCode.Accepted)
         dialog.close()
 
     def test_power_compatibility_in_picker_validation_and_catalog_edits(self):
@@ -195,7 +195,7 @@ class AuthoringTests(ModelFixture):
             self.assertEqual(results.table.item(0,1).text(),'45.0')
             results.variant.setCurrentIndex(results.variant.findData(configs[1]))
             self.assertEqual(results.table.item(0,1).text(),'46.0')
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
         with patch.object(FeatureDialog,'exec',inspect):
             page.table.cellDoubleClicked.emit(0,0)
         self.assertEqual(opened,['Receiver A'])

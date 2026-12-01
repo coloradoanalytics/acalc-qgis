@@ -245,7 +245,7 @@ class ReflectionObjectTests(ModelFixture):
                     for row in rows_for(kind):
                         dialog.add_values(row)
                     dialog.validate()
-                    self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                    self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                     return dialog.result()
 
                 with patch.object(FeatureDialog, "exec", create):
@@ -278,7 +278,7 @@ class ReflectionObjectTests(ModelFixture):
                     dialog.use_default_reflection.setChecked(False)
                     self.assertEqual(dialog.absorption_coefficient.value(), 1)
                     dialog.use_default_reflection.setChecked(True)
-                    return QDialog.Rejected
+                    return QDialog.DialogCode.Rejected
 
                 with patch.object(FeatureDialog, "exec", cancel):
                     self.assertFalse(plugin.edit_feature(layer=layer, feature_id=fid))

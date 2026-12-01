@@ -218,11 +218,11 @@ class LayerImportTests(ModelFixture):
             self.assertEqual({dialog.kind.itemData(i) for i in range(dialog.kind.count())},
                              {'building', 'source_building', 'area_source', 'area_receiver', 'ground_absorption', 'trees'})
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted)
-            with patch.object(ImportLayerDialog, 'exec', return_value=QDialog.Rejected):
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
+            with patch.object(ImportLayerDialog, 'exec', return_value=QDialog.DialogCode.Rejected):
                 plugin.import_layer()
             self.assertEqual(self.store.layers(), [])
-            with patch.object(ImportLayerDialog, 'exec', return_value=QDialog.Accepted):
+            with patch.object(ImportLayerDialog, 'exec', return_value=QDialog.DialogCode.Accepted):
                 plugin.dock.import_layer_button.trigger()
             self.assertEqual(len(self.store.layers()), 1)
             record = self.store.layers()[0]

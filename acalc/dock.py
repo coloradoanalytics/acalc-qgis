@@ -72,7 +72,7 @@ class ModelDock(QDockWidget):
         super().__init__("Acalc", controller.iface.mainWindow())
         self.controller = controller
         self.setObjectName("AcalcModelDock")
-        self.setAllowedAreas(Qt.AllDockWidgetAreas)
+        self.setAllowedAreas(Qt.DockWidgetArea.AllDockWidgetAreas)
         self.setMinimumWidth(365)
         self._updating = False
         self._calculation_busy = False
@@ -92,7 +92,7 @@ class ModelDock(QDockWidget):
         menu_button.setText("☰")
         menu_button.setToolTip("Acalc views")
         menu_button.setAccessibleName("Acalc main menu")
-        menu_button.setPopupMode(QToolButton.InstantPopup)
+        menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu_button.setMinimumSize(32, 32)
         menu = QMenu(menu_button)
         # Retain the internal page key used by existing callers.
@@ -130,7 +130,7 @@ class ModelDock(QDockWidget):
         self.settings_page.connectionsChanged.connect(self.api_connections_changed)
         self.settings_scroll = QScrollArea()
         self.settings_scroll.setWidgetResizable(True)
-        self.settings_scroll.setFrameShape(QScrollArea.NoFrame)
+        self.settings_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self.settings_scroll.setWidget(self.settings_page)
         self.stack.addWidget(self.settings_scroll)
         self.calculate_button = self.calculation_page.calculate_button
@@ -152,11 +152,11 @@ class ModelDock(QDockWidget):
             (("building", "Buildings"), ("barrier", "Barriers")), self.show_view)
         self.stack.addWidget(self.objects_page)
         self.status = QLabel("Create or open an Acalc model to begin.")
-        self.status.setTextFormat(Qt.PlainText)
-        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.status.setWordWrap(True)
         self.status.setMaximumHeight(64)
-        self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.status.hide()
         layout.addWidget(self.status)
         self.refresh_project()
@@ -167,7 +167,7 @@ class ModelDock(QDockWidget):
     def open_model_export(self):
         from .export_dialog import ExportDialog
         self.controller.require_store()
-        ExportDialog(self.controller, self).exec_()
+        ExportDialog(self.controller, self).exec()
 
     def build_project_page(self):
         page = QWidget()
@@ -203,8 +203,8 @@ class ModelDock(QDockWidget):
         self.project_form = QWidget()
         form = QFormLayout(self.project_form)
         form.setContentsMargins(0, 10, 0, 4)
-        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
-        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.project_name = QLineEdit()
         self.author = QLineEdit()
         self.description = QTextEdit()
@@ -217,7 +217,7 @@ class ModelDock(QDockWidget):
         self.crs_label.setWordWrap(True)
         self.path_label = QLabel()
         self.path_label.setWordWrap(True)
-        self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         form.addRow("Name", self.project_name)
         form.addRow("Author", self.author)
         form.addRow("Description", self.description)
@@ -238,7 +238,7 @@ class ModelDock(QDockWidget):
         form.addRow("GeoPackage", self.path_label)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         body.addWidget(self.project_form)
         scroll.setWidget(content)
         layout.addWidget(scroll, 1)
@@ -253,7 +253,7 @@ class ModelDock(QDockWidget):
         self.project_log.setPlainText("Create or open an Acalc model to begin.")
         log_row.addWidget(self.project_log, 1)
         self.view_log_button = button("View log…", self.show_log, log_row)
-        log_row.setAlignment(self.view_log_button, Qt.AlignTop)
+        log_row.setAlignment(self.view_log_button, Qt.AlignmentFlag.AlignTop)
         body.addLayout(log_row)
         body.addWidget(QLabel("Other metadata (JSON)"))
         body.addWidget(self.extra_metadata)
@@ -277,7 +277,7 @@ class ModelDock(QDockWidget):
             self._log_text.setReadOnly(True)
             self._log_text.setPlainText(self.project_log.toPlainText())
             layout.addWidget(self._log_text)
-            buttons = QDialogButtonBox(QDialogButtonBox.Close)
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
             buttons.rejected.connect(self._log_dialog.reject)
             layout.addWidget(buttons)
         self._log_dialog.show()
@@ -293,14 +293,14 @@ class ModelDock(QDockWidget):
         self.variant_combo = QComboBox()
         self.variant_combo.setAccessibleName("Current variant")
         self.variant_combo.setMinimumContentsLength(12)
-        self.variant_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.variant_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.variant_combo.currentIndexChanged.connect(self.variant_selected)
         selector.addWidget(self.variant_combo, 1)
         self.variant_menu_button = QToolButton()
         self.variant_menu_button.setText("⋯")
         self.variant_menu_button.setToolTip("Variant commands")
         self.variant_menu_button.setAccessibleName("Variant commands")
-        self.variant_menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.variant_menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.variant_menu_button.setMinimumSize(32, 32)
         self.variant_menu = QMenu(self.variant_menu_button)
         self.create_variant_action = self.variant_menu.addAction(
@@ -341,7 +341,7 @@ class ModelDock(QDockWidget):
                 yield group.child(child)
 
     def open_member_layer(self, item, column):
-        layer_id = item.data(0, Qt.UserRole)
+        layer_id = item.data(0, Qt.ItemDataRole.UserRole)
         if layer_id:
             self.controller.run(lambda: self.controller.open_layer_properties(layer_id))
 
@@ -357,7 +357,7 @@ class ModelDock(QDockWidget):
         self.layer_menu_button.setText("☰")
         self.layer_menu_button.setToolTip("Layer commands")
         self.layer_menu_button.setAccessibleName("Layer commands")
-        self.layer_menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.layer_menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.layer_menu_button.setMinimumSize(32, 32)
         self.layer_menu = QMenu(self.layer_menu_button)
         self.add_layer_button = self.layer_menu.addAction("New layer…", self.guarded(self.controller.add_layer))
@@ -382,17 +382,17 @@ class ModelDock(QDockWidget):
         layout.addWidget(self.filter)
         self.features = QTableWidget(0, 1)
         self.features.setHorizontalHeaderLabels(["Name"])
-        self.features.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.features.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.features.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.features.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.features.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.features.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.features.verticalHeader().hide()
         self.features.setMinimumHeight(135)
         self.features.horizontalHeader().setMinimumSectionSize(40)
         self.features.horizontalHeader().setDefaultSectionSize(85)
-        self.features.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.features.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.features.itemSelectionChanged.connect(self.table_selection_changed)
         self.features.cellDoubleClicked.connect(self.feature_double_clicked)
-        self.features.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.features.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.features.customContextMenuRequested.connect(self.feature_context_menu)
         layout.addWidget(self.features, 1)
         self.feature_count = QLabel()
@@ -562,11 +562,11 @@ class ModelDock(QDockWidget):
         if self._updating:
             return
         self._updating = True
-        expanded = {self.members.topLevelItem(i).data(0, Qt.UserRole + 1):
+        expanded = {self.members.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole + 1):
                     self.members.topLevelItem(i).isExpanded()
                     for i in range(self.members.topLevelItemCount())}
         current = self.members.currentItem()
-        selected = current.data(0, Qt.UserRole) if current else None
+        selected = current.data(0, Qt.ItemDataRole.UserRole) if current else None
         scroll = self.members.verticalScrollBar().value()
         self.members.clear()
         config = self.controller.selected_variant()
@@ -581,13 +581,13 @@ class ModelDock(QDockWidget):
                 if not layers:
                     continue
                 group = QTreeWidgetItem(self.members, [title])
-                group.setData(0, Qt.UserRole + 1, key)
-                group.setFlags(Qt.ItemIsEnabled)
+                group.setData(0, Qt.ItemDataRole.UserRole + 1, key)
+                group.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 for record in layers:
                     item = QTreeWidgetItem(group, [layer_label(self.controller, record)])
-                    item.setData(0, Qt.UserRole, record["layer_id"])
-                    item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
-                    item.setCheckState(0, Qt.Checked if record["layer_id"] in included else Qt.Unchecked)
+                    item.setData(0, Qt.ItemDataRole.UserRole, record["layer_id"])
+                    item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
+                    item.setCheckState(0, Qt.CheckState.Checked if record["layer_id"] in included else Qt.CheckState.Unchecked)
                     if record["layer_id"] == selected:
                         self.members.setCurrentItem(item)
                 group.setExpanded(expanded.get(key, True))
@@ -600,7 +600,7 @@ class ModelDock(QDockWidget):
         self._updating = False
 
     def member_changed(self, item, column):
-        if not self._updating and item.data(0, Qt.UserRole):
+        if not self._updating and item.data(0, Qt.ItemDataRole.UserRole):
             self.controller.run(self.controller.save_membership)
 
     def refresh_layer_labels(self):
@@ -611,7 +611,7 @@ class ModelDock(QDockWidget):
         previous = self.members.blockSignals(True)
         try:
             for item in self.member_items():
-                record = records.get(item.data(0, Qt.UserRole))
+                record = records.get(item.data(0, Qt.ItemDataRole.UserRole))
                 if record:
                     item.setText(0, layer_label(self.controller, record))
             for index in range(self.layer_combo.count()):
@@ -754,12 +754,12 @@ class ModelDock(QDockWidget):
         selection = QItemSelection()
         for row, feature in enumerate(features.values()):
             name = QTableWidgetItem(null_text(feature["name"]))
-            name.setData(Qt.UserRole, feature.id())
+            name.setData(Qt.ItemDataRole.UserRole, feature.id())
             self.features.setItem(row, 0, name)
             if feature.id() in selected_ids:
                 index = self.features.model().index(row, 0)
                 selection.select(index, index)
-        self.features.selectionModel().select(selection, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+        self.features.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
         self.feature_count.setText(f"{layer.featureCount()} features · {len(selected_ids)} selected · {len(features)} shown")
         self.edit_feature_button.setEnabled(len(selected_ids) == 1)
         self.zoom_button.setEnabled(bool(selected_ids))
@@ -773,7 +773,7 @@ class ModelDock(QDockWidget):
         if self._updating or layer is None:
             return
         selected = set(layer.selectedFeatureIds())
-        rows = {self.features.item(row, 0).data(Qt.UserRole): row for row in range(self.features.rowCount())}
+        rows = {self.features.item(row, 0).data(Qt.ItemDataRole.UserRole): row for row in range(self.features.rowCount())}
         if not selected <= rows.keys():
             self.refresh_features()
             return
@@ -783,7 +783,7 @@ class ModelDock(QDockWidget):
             for fid in selected:
                 index = self.features.model().index(rows[fid], 0)
                 selection.select(index, index)
-            self.features.selectionModel().select(selection, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+            self.features.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
             self.feature_count.setText(f"{layer.featureCount()} features · {len(selected)} selected · {len(rows)} shown")
             self.edit_feature_button.setEnabled(len(selected) == 1)
             self.zoom_button.setEnabled(bool(selected))
@@ -796,14 +796,14 @@ class ModelDock(QDockWidget):
             return
         item = self.features.item(row, 0)
         if item is not None:
-            layer_id, fid = self.current_layer.id(), item.data(Qt.UserRole)
+            layer_id, fid = self.current_layer.id(), item.data(Qt.ItemDataRole.UserRole)
             self.controller.run(lambda: self.controller.open_feature_properties(layer_id, fid))
 
     def table_selection_changed(self):
         if self._updating or self.current_layer is None:
             return
         rows = {index.row() for index in self.features.selectedIndexes()}
-        ids = [self.features.item(row, 0).data(Qt.UserRole) for row in rows]
+        ids = [self.features.item(row, 0).data(Qt.ItemDataRole.UserRole) for row in rows]
         self.current_layer.selectByIds(ids)
 
     def feature_context_menu(self, position):
@@ -811,7 +811,7 @@ class ModelDock(QDockWidget):
         if self.current_layer is None or item is None:
             return
         layer_id = self.current_layer.id()
-        fid = self.features.item(item.row(), 0).data(Qt.UserRole)
+        fid = self.features.item(item.row(), 0).data(Qt.ItemDataRole.UserRole)
         menu = QMenu(self.features)
         menu.addAction("Properties…", self.guarded(lambda: self.controller.open_feature_properties(layer_id, fid)))
         menu.addAction("Duplicate", self.guarded(lambda: self.controller.duplicate_feature(layer_id, fid)))

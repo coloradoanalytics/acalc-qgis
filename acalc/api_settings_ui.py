@@ -22,17 +22,17 @@ from .spectra_ui import AbsorptionSpinBox
 
 def _label(text=""):
     value = QLabel(text)
-    value.setTextFormat(Qt.PlainText)
+    value.setTextFormat(Qt.TextFormat.PlainText)
     value.setWordWrap(True)
-    value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return value
 
 
 def _engine_list():
     widget = QListWidget()
     widget.setWordWrap(False)
-    widget.setTextElideMode(Qt.ElideNone)
-    widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    widget.setTextElideMode(Qt.TextElideMode.ElideNone)
+    widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     widget.setAccessibleName("Installed calculation engines")
     widget.setMinimumHeight(80)
     return widget
@@ -79,7 +79,7 @@ class EngineConnectionDialog(QDialog):
         remote_form.setContentsMargins(0, 0, 0, 0)
         self.base_url = QLineEdit(self.original.get("base_url", LOCAL_BASE_URL))
         self.client_key = QLineEdit()
-        self.client_key.setEchoMode(QLineEdit.Password)
+        self.client_key.setEchoMode(QLineEdit.EchoMode.Password)
         self.client_key.setPlaceholderText("Saved securely · leave blank to keep" if self.original.get("authcfg") else "Client key")
         remote_form.addRow("Engine URL", self.base_url)
         remote_form.addRow("Client key", self.client_key)
@@ -92,7 +92,7 @@ class EngineConnectionDialog(QDialog):
         outer.addWidget(self.status)
         self.engines = _engine_list()
         outer.addWidget(self.engines, 1)
-        self.buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self._save)
         self.buttons.rejected.connect(self.reject)
         outer.addWidget(self.buttons)
@@ -198,7 +198,7 @@ class ApiSettingsPage(QWidget):
         selector = QHBoxLayout()
         self.connections = QComboBox()
         self.connections.setAccessibleName("Engine connection")
-        self.connections.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.connections.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.connections.setMinimumContentsLength(16)
         self.connections.currentIndexChanged.connect(self._selection_changed)
         selector.addWidget(self.connections, 1)
@@ -206,7 +206,7 @@ class ApiSettingsPage(QWidget):
         self.menu_button.setText("☰")
         self.menu_button.setToolTip("Engine connections")
         self.menu_button.setAccessibleName("Engine connections menu")
-        self.menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu_button.setMinimumWidth(32)
         menu = QMenu(self.menu_button)
         self.new_action = menu.addAction("New engine…", lambda: self._open_editor())
@@ -268,7 +268,7 @@ class ApiSettingsPage(QWidget):
         self.editor = EngineConnectionDialog(self, connection_store=self.connection_store, connection=connection)
         selected = self.connections.currentData()
         try:
-            if self.editor.exec_() == QDialog.Accepted:
+            if self.editor.exec() == QDialog.DialogCode.Accepted:
                 selected = self.editor.saved_connection["id"]
                 self.connectionsChanged.emit()
         finally:
@@ -292,7 +292,7 @@ class ApiSettingsPage(QWidget):
         if not value:
             return
         if QMessageBox.question(self, "Delete engine", f'Delete “{value["name"]}” and its saved client key?',
-                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         self.checker.cancel()
         try:
@@ -352,7 +352,7 @@ class ApiISOSettingsEditor(QWidget):
         self.method_explanation = _label(f"{caps['method']} · {caps['atmospheric_absorption']}\n{connection['name']} · {connection['base_url']}")
         outer.addWidget(self.method_explanation)
         form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.fields = {}
         for key, title, minimum, maximum, decimals, suffix in (
                 ("temperature_c", "Air temperature", -20, 50, 1, " °C"),
@@ -408,14 +408,14 @@ class ApiISOSettingsEditor(QWidget):
         outer.addWidget(pruning)
         self.integration_toggle = QToolButton()
         self.integration_toggle.setText("Source integration")
-        self.integration_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.integration_toggle.setArrowType(Qt.RightArrow)
+        self.integration_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.integration_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.integration_toggle.setCheckable(True)
         outer.addWidget(self.integration_toggle)
         integration = QWidget()
         integration.hide()
         self.integration_toggle.toggled.connect(integration.setVisible)
-        self.integration_toggle.toggled.connect(lambda expanded: self.integration_toggle.setArrowType(Qt.DownArrow if expanded else Qt.RightArrow))
+        self.integration_toggle.toggled.connect(lambda expanded: self.integration_toggle.setArrowType(Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow))
         integration_form = QFormLayout(integration)
         self.numerical_fields = {}
         for key, title in (("area_raster_factor", "Extent / distance factor"),

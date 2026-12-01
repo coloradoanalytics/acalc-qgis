@@ -25,7 +25,7 @@ from .storage import require_name
 
 def wrapped_label(text):
     label = QLabel(text)
-    label.setTextFormat(Qt.PlainText)
+    label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     return label
 
@@ -105,7 +105,7 @@ class SpectrumDialog(QDialog):
             self.bands.verticalHeader().hide()
         self.bands.horizontalHeader().setMinimumSectionSize(65)
         self.bands.horizontalHeader().setDefaultSectionSize(90)
-        self.bands.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.bands.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.bands.verticalHeader().setDefaultSectionSize(36)
         self.bands.setMinimumHeight(160 if power else 140)
         for column, band in enumerate(OCTAVE_BANDS):
@@ -119,7 +119,7 @@ class SpectrumDialog(QDialog):
         self.bands.copy_value = self.copy_band
         layout.addWidget(self.bands, 1)
         self.overall = QLabel()
-        self.overall.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.overall.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.overall.setToolTip(
             "A-weighted sum of all eight Sound Power bands. 0 means no energy; blank means unknown."
             if power else
@@ -139,8 +139,8 @@ class SpectrumDialog(QDialog):
         self.error.setStyleSheet("color: #c24f36;")
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Save).setText("Save spectrum")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Save spectrum")
         buttons.accepted.connect(self.validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -226,11 +226,11 @@ class SpectraPage(QWidget):
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Name", "Fit"])
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.itemSelectionChanged.connect(self.selection_changed)
         self.table.cellDoubleClicked.connect(lambda *args: controller.run(controller.edit_spectrum))
         layout.addWidget(self.table, 1)
@@ -263,7 +263,7 @@ class SpectraPage(QWidget):
     def selected_id(self):
         row = self.table.currentRow()
         item = self.table.item(row, 0) if row >= 0 else None
-        return item.data(Qt.UserRole) if item is not None else None
+        return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
     def refresh(self, preferred=None):
         selected = preferred or self.selected_id()
@@ -276,14 +276,14 @@ class SpectraPage(QWidget):
         selected_row = 0
         for index, row in enumerate(records):
             name = QTableWidgetItem(row["name"])
-            name.setData(Qt.UserRole, row["spectrum_id"])
+            name.setData(Qt.ItemDataRole.UserRole, row["spectrum_id"])
             self.table.setItem(index, 0, name)
             fit = QTableWidgetItem()
-            fit.setTextAlignment(Qt.AlignCenter)
+            fit.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             if row["spectrum"].get("back_calculation") == "adjustable":
                 fit.setIcon(self.adjustable_icon)
                 fit.setToolTip("Adjustable: sound power can be fitted to Measurements.")
-                fit.setData(Qt.AccessibleTextRole, "Adjustable for back-calculation")
+                fit.setData(Qt.ItemDataRole.AccessibleTextRole, "Adjustable for back-calculation")
             else:
                 fit.setToolTip("Locked sound power")
             self.table.setItem(index, 1, fit)

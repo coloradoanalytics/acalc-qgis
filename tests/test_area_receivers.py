@@ -75,7 +75,7 @@ class AreaReceiverAuthoringTests(ModelFixture):
         self.assertFalse(hasattr(dialog, "ground_mode"))
         dialog.height_m.setValue(3.25)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual([row[3:] for row in vertex_rows(dialog.geometry, kind)], [(0, 3.25)]*4)
 
     def test_invalid_properties_and_missing_schema_are_rejected(self):

@@ -15,10 +15,10 @@ class ClipboardDelegate(QStyledItemDelegate):
         self.table = table
 
     def eventFilter(self, editor, event):
-        if event.type() == QEvent.KeyPress and event.matches(QKeySequence.Paste):
+        if event.type() == QEvent.Type.KeyPress and event.matches(QKeySequence.StandardKey.Paste):
             text = QApplication.clipboard().text()
             if any(separator in text for separator in ('\t', '\n', '\r')):
-                self.closeEditor.emit(editor, QStyledItemDelegate.NoHint)
+                self.closeEditor.emit(editor, QStyledItemDelegate.EndEditHint.NoHint)
                 self.table.paste_cells()
                 return True
         return super().eventFilter(editor, event)
@@ -35,9 +35,9 @@ class SpectrumTable(QTableWidget):
         self.copy_value = None
 
     def keyPressEvent(self, event):
-        if event.matches(QKeySequence.Copy):
+        if event.matches(QKeySequence.StandardKey.Copy):
             self.copy_cells()
-        elif event.matches(QKeySequence.Paste):
+        elif event.matches(QKeySequence.StandardKey.Paste):
             self.paste_cells()
         else:
             super().keyPressEvent(event)
@@ -55,7 +55,7 @@ class SpectrumTable(QTableWidget):
             for c in columns) for r in rows))
 
     def paste_cells(self):
-        if self.editTriggers() == QTableWidget.NoEditTriggers:
+        if self.editTriggers() == QTableWidget.EditTrigger.NoEditTriggers:
             return
         text = QApplication.clipboard().text().rstrip('\r\n')
         cells = list(csv.reader(io.StringIO(text), delimiter='\t'))
@@ -75,5 +75,5 @@ class SpectrumTable(QTableWidget):
             if item is None:
                 item = QTableWidgetItem()
                 self.setItem(row, column + offset, item)
-            if item.flags() & Qt.ItemIsEditable:
+            if item.flags() & Qt.ItemFlag.ItemIsEditable:
                 item.setText(value.strip())

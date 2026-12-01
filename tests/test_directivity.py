@@ -208,7 +208,7 @@ class DirectionalityEditorTests(ModelFixture):
             dialog.table.paste_cells()
             dialog.notes.setPlainText("Manual definition notes")
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             return dialog.result()
         with patch.object(DirectivityDialog, "exec", create):
             identity = self.plugin.edit_directivity(create=True)
@@ -217,7 +217,7 @@ class DirectionalityEditorTests(ModelFixture):
         self.assertEqual(record["definition"]["notes"], "Manual definition notes")
         def cancel(dialog):
             dialog.name.setText("Cancelled")
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
         with patch.object(DirectivityDialog, "exec", cancel):
             self.plugin.edit_directivity(identity=identity)
         self.assertNotIn("Cancelled", [r["name"] for r in self.store.directivities()])
@@ -252,7 +252,7 @@ class DirectionalityEditorTests(ModelFixture):
         self.assertIsNone(value["directions"][0]["levels_db"][6])
         dialog.table.item(1, 0).setText("0")
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         self.assertIn("duplicate", dialog.error.text())
 
     def test_assignment_apply_cancel_undo_redo_save_reopen(self):
@@ -275,7 +275,7 @@ class DirectionalityEditorTests(ModelFixture):
             self.assertIn("Principal: Up", widget.readout.text())
             dialog.spectrum_combo.setCurrentIndex(dialog.spectrum_combo.findData(self.power))
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             return dialog.result()
         with patch.object(FeatureDialog, "exec", assign):
             self.assertTrue(self.plugin.edit_feature(layer=layer, feature_id=feature.id()))
@@ -291,7 +291,7 @@ class DirectionalityEditorTests(ModelFixture):
         self.assertIn("not yet supported", " ".join(self.plugin.validation_errors(require_spectra=True)))
         def cancel(dialog):
             dialog.directivity.choice.setCurrentIndex(0)
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
         with patch.object(FeatureDialog, "exec", cancel):
             self.assertFalse(self.plugin.edit_feature(layer=layer, feature_id=feature.id()))
         self.assertEqual(layer.getFeature(feature.id())["directivity_id"], self.identity)
@@ -309,14 +309,14 @@ class DirectionalityEditorTests(ModelFixture):
         APP.processEvents()
         widget.aim("North")
         widget.increments["Up"].setValue(90)
-        QTest.mouseClick(widget.rotation_buttons["Up", 1], Qt.LeftButton)
+        QTest.mouseClick(widget.rotation_buttons["Up", 1], Qt.MouseButton.LeftButton)
         self.assertIn("270.00", widget.readout.text())
         before = deepcopy(widget.pose)
         canvas = widget.preview.canvas
-        QTest.mousePress(canvas, Qt.LeftButton, pos=canvas.rect().center())
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=canvas.rect().center())
         end = canvas.rect().center() + QPoint(25, 20)
-        QApplication.sendEvent(canvas, QMouseEvent(QEvent.MouseMove, QPointF(end), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
-        QTest.mouseRelease(canvas, Qt.LeftButton, pos=end)
+        QApplication.sendEvent(canvas, QMouseEvent(QEvent.Type.MouseMove, QPointF(end), Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
         self.assertEqual(widget.pose, before)
         self.assertNotEqual(canvas.azimuth, -45)
         self.assertTrue(canvas.world)

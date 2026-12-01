@@ -67,9 +67,9 @@ class LayerElevationUITests(ModelFixture):
         self.assertAlmostEqual(dialog.options()["value"], 3.048)
         dialog.method.setCurrentIndex(1)
         self.assertFalse(dialog.value.isEnabled())
-        self.assertFalse(dialog.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        self.assertFalse(dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled())
         dialog.method.setCurrentIndex(0)
-        self.assertTrue(dialog.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        self.assertTrue(dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled())
 
     def test_raster_choices_share_saved_and_qgis_references(self):
         path = str(self.path.with_suffix(".tif"))
@@ -86,7 +86,7 @@ class LayerElevationUITests(ModelFixture):
         self.assertEqual(dialog.raster.count(), 1)
         self.assertEqual(dialog.options()["raster_record"]["path"], path)
         self.assertTrue(dialog.raster.isEnabled())
-        self.assertTrue(dialog.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        self.assertTrue(dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled())
 
     def test_choose_raster_file_without_registering_source(self):
         dialog = SetLayerZDialog(None, self.store, self.choose("terrain_point"))
@@ -94,11 +94,11 @@ class LayerElevationUITests(ModelFixture):
         dialog.method.setCurrentIndex(1)
         self.assertTrue(dialog.choose_raster.isEnabled())
         record = {'name': 'Survey', 'path': str(self.path.with_suffix('.tif')), 'band': 1}
-        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.Accepted), \
+        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.DialogCode.Accepted), \
                 patch.object(RasterSelectionDialog, 'selected_raster', return_value=record):
             dialog.choose_raster.click()
         self.assertEqual(dialog.options(), {'raster_record': record})
-        self.assertTrue(dialog.buttons.button(QDialogButtonBox.Ok).isEnabled())
+        self.assertTrue(dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled())
         self.assertEqual(self.store.elevation_rasters(), [])
 
     def test_menu_applies_all_objects_despite_selection_and_filter_then_undoes(self):
@@ -113,7 +113,7 @@ class LayerElevationUITests(ModelFixture):
 
         def accept(dialog):
             dialog.value.setValue(22.5)
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
 
         with patch.object(SetLayerZDialog, "exec", accept):
             self.plugin.dock.set_z_values_button.trigger()
@@ -132,7 +132,7 @@ class LayerElevationUITests(ModelFixture):
         layer.changeAttributeValue(feature.id(), layer.fields().indexFromName("height_mode"), "absolute")
         layer.changeAttributeValue(feature.id(), layer.fields().indexFromName("height_value"), 1510)
         self.assertTrue(layer.commitChanges())
-        with patch.object(SetLayerZDialog, "exec", return_value=QDialog.Rejected):
+        with patch.object(SetLayerZDialog, "exec", return_value=QDialog.DialogCode.Rejected):
             self.plugin.set_layer_z_values()
         self.assertFalse(layer.isEditable())
         calls = []
@@ -145,7 +145,7 @@ class LayerElevationUITests(ModelFixture):
                 self.assertIn("below", dialog.error.text())
                 self.assertFalse(layer.isEditable())
                 dialog.value.setValue(1500)
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
 
         with patch.object(SetLayerZDialog, "exec", accept):
             self.plugin.set_layer_z_values()

@@ -53,7 +53,7 @@ class PerformanceTests(ModelFixture):
         return run_id
 
     def rows(self):
-        return {self.dock.features.item(row, 0).data(Qt.UserRole): self.dock.features.item(row, 0)
+        return {self.dock.features.item(row, 0).data(Qt.ItemDataRole.UserRole): self.dock.features.item(row, 0)
                 for row in range(self.dock.features.rowCount())}
 
     def test_hidden_results_are_deferred_and_refresh_when_opened(self):

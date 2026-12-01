@@ -223,7 +223,7 @@ class RasterTerrainTests(ModelFixture):
         dialog.start_generation()
         self.assertFalse(dialog.inputs.isEnabled())
         wait_until(lambda: dialog.worker is None)
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.status.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.status.text())
         save_terrain(self.store, dialog.name.text(), dialog.mesh)
         reopened, _ = self.dialog(record)
         self.assertFalse(reopened.extent.isValid())
@@ -237,7 +237,7 @@ class RasterTerrainTests(ModelFixture):
         dialog.start_generation()
         dialog.reject()
         wait_until(lambda: dialog.worker is None)
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         self.assertIsNone(dialog.mesh)
         self.assertEqual(self.store.layers(), [])
 
@@ -255,9 +255,9 @@ class RasterTerrainTests(ModelFixture):
         transform = canvas.getCoordinateTransform()
         a, b = transform.transform(QgsPointXY(3, 18)), transform.transform(QgsPointXY(18, 3))
         start, end = QPoint(round(a.x()), round(a.y())), QPoint(round(b.x()), round(b.y()))
-        QTest.mousePress(canvas.viewport(), Qt.LeftButton, Qt.NoModifier, start)
+        QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
         QTest.mouseMove(canvas.viewport(), end)
-        QTest.mouseRelease(canvas.viewport(), Qt.LeftButton, Qt.NoModifier, end)
+        QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
         APP.processEvents()
         self.assertTrue(dialog.isVisible())
         self.assertIs(canvas.mapTool(), pan)
@@ -305,9 +305,9 @@ class RasterTerrainTests(ModelFixture):
                     a = transform.transform(QgsPointXY(3, 18))
                     b = transform.transform(QgsPointXY(18, 3))
                     start, end = QPoint(round(a.x()), round(a.y())), QPoint(round(b.x()), round(b.y()))
-                    QTest.mousePress(canvas.viewport(), Qt.LeftButton, Qt.NoModifier, start)
+                    QTest.mousePress(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
                     QTest.mouseMove(canvas.viewport(), end)
-                    QTest.mouseRelease(canvas.viewport(), Qt.LeftButton, Qt.NoModifier, end)
+                    QTest.mouseRelease(canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
                     stages.append('drawn')
                 elif stages[-1] == 'drawn':
                     dialog = dialogs[0]
@@ -339,7 +339,7 @@ class RasterTerrainTests(ModelFixture):
         self.assertEqual(stages, ['drawing', 'drawn', 'generating'])
         self.assertEqual(len(self.store.layers()), 1)
         self.assertIs(canvas.mapTool(), pan)
-        APP.sendPostedEvents(None, QEvent.DeferredDelete)
+        APP.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         canvas.unsetMapTool(pan)
         pan.deleteLater()
 
@@ -367,7 +367,7 @@ class RasterTerrainTests(ModelFixture):
             result = dialog.exec()
         finally:
             timer.stop()
-        self.assertEqual(result, QDialog.Rejected)
+        self.assertEqual(result, QDialog.DialogCode.Rejected)
         self.assertEqual(stages, ['drawing', 'cancelled'])
         self.assertIs(iface.canvas.mapTool(), pan)
         self.assertIsNone(APP.activeModalWidget())
@@ -430,7 +430,7 @@ class RasterTerrainTests(ModelFixture):
         plugin.open_project(self.path)
         def complete(dialog):
             dialog.mesh = mesh
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
         with patch.object(RasterTerrainDialog, 'exec', complete):
             plugin.generate_raster_terrain(raster)
         record = self.store.layers()[0]
@@ -445,7 +445,7 @@ class RasterTerrainTests(ModelFixture):
         def changed(dialog):
             dialog.mesh = mesh
             plugin.store = None
-            return QDialog.Accepted
+            return QDialog.DialogCode.Accepted
         try:
             with patch.object(RasterTerrainDialog, 'exec', changed):
                 with self.assertRaisesRegex(ModelError, 'model'):
@@ -479,11 +479,11 @@ class RasterTerrainTests(ModelFixture):
         self.assertEqual(plugin.selected_record()['layer_id'], second['layer_id'])
         variant = self.store.variants()[0]
         self.store.save_variant(variant['variant_id'], variant['name'], definition([first['layer_id'], second['layer_id']]))
-        with patch.object(QMessageBox, 'question', return_value=QMessageBox.No):
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.No):
             page.remove_terrain()
         self.assertEqual(page.layer_combo.count(), 2)
         self.assertEqual(page.terrains.count(), 1)
-        with patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
+        with patch.object(QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes):
             page.remove_terrain()
         self.assertEqual(page.terrains.count(), 1)
         self.assertEqual(page.selected_id(), first['layer_id'])
@@ -524,8 +524,8 @@ class RasterTerrainTests(ModelFixture):
                          ['New layer…', 'Rename layer…', 'Delete layer…'])
         def complete(dialog):
             dialog.mesh = mesh
-            return QDialog.Accepted
-        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.Accepted), \
+            return QDialog.DialogCode.Accepted
+        with patch.object(RasterSelectionDialog, 'exec', return_value=QDialog.DialogCode.Accepted), \
                 patch.object(RasterSelectionDialog, 'selected_raster', return_value=raster), \
                 patch.object(RasterTerrainDialog, 'exec', complete):
             page.new_layer_action.trigger()
@@ -537,7 +537,7 @@ class RasterTerrainTests(ModelFixture):
         self.assertEqual(plugin.feature_move_destinations(plugin.layers[first_id]), [])
         self.assertEqual(page.layer_combo.count(), 2)
         self.assertEqual(page.terrains.count(), 1)
-        self.assertEqual(page.terrains.item(0).data(Qt.UserRole), second_id)
+        self.assertEqual(page.terrains.item(0).data(Qt.ItemDataRole.UserRole), second_id)
         self.assertIs(iface.activeLayer(), plugin.layers[second_id])
         self.assertEqual(dock.terrain_page.current_view(), 'rasters')
         self.assertIsNone(dock.current_layer)
@@ -547,7 +547,7 @@ class RasterTerrainTests(ModelFixture):
         page.layer_combo.setCurrentIndex(page.layer_combo.findData(first_id))
         self.assertEqual(dock.terrain_page.current_view(), 'rasters')
         self.assertIs(iface.activeLayer(), plugin.layers[first_id])
-        self.assertEqual(page.terrains.item(0).data(Qt.UserRole), first_id)
+        self.assertEqual(page.terrains.item(0).data(Qt.ItemDataRole.UserRole), first_id)
         plugin.open_layer_properties(line['layer_id'])
         plugin.open_layer_properties(second_id)
         self.assertEqual(dock.terrain_page.current_view(), 'rasters')
@@ -556,7 +556,7 @@ class RasterTerrainTests(ModelFixture):
         editor.assert_not_called()
         self.assertEqual(page.selected_id(), first_id)
         dock.show_view('variants')
-        item = next(item for item in dock.member_items() if item.data(0, Qt.UserRole) == second_id)
+        item = next(item for item in dock.member_items() if item.data(0, Qt.ItemDataRole.UserRole) == second_id)
         self.assertEqual(item.parent().text(0), 'Generated terrain')
         dock.open_member_layer(item, 0)
         self.assertEqual(dock.terrain_page.current_view(), 'rasters')

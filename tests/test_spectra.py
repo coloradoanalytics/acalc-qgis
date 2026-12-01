@@ -211,7 +211,7 @@ class SpectrumEditorTests(ModelFixture):
         editor = dialog.bands.findChild(QLineEdit)
         editor.selectAll()
         QTest.keyClicks(editor, "90")
-        QTest.keyClick(editor, Qt.Key_Tab)
+        QTest.keyClick(editor, Qt.Key.Key_Tab)
         self.assertEqual(dialog.overall.text(), "Overall A-weighted level: 90.0 dBA")
         dialog.bands.setCurrentCell(0, 0)
         # Two equal weighted 80 dB bands sum to 83.0103 dBA.
@@ -277,7 +277,7 @@ class SpectrumEditorTests(ModelFixture):
             return dialog.result()
 
         with patch.object(SpectrumDialog, "exec", create):
-            QTest.mouseClick(page.new_button, Qt.LeftButton)
+            QTest.mouseClick(page.new_button, Qt.MouseButton.LeftButton)
         spectrum_id = page.selected_id()
         self.assertEqual(page.table.rowCount(), 1)
         self.assertEqual(page.table.columnCount(), 2)
@@ -303,16 +303,16 @@ class SpectrumEditorTests(ModelFixture):
             return dialog.result()
 
         with patch.object(SpectrumDialog, "exec", accept):
-            QTest.mouseClick(page.duplicate_button, Qt.LeftButton)
+            QTest.mouseClick(page.duplicate_button, Qt.MouseButton.LeftButton)
         copy_id = page.selected_id()
         self.assertNotEqual(copy_id, spectrum_id)
         self.assertEqual(page.table.rowCount(), 2)
         saved = deepcopy(self.store.spectra())
-        with patch.object(SpectrumDialog, "exec", return_value=QDialog.Rejected):
+        with patch.object(SpectrumDialog, "exec", return_value=QDialog.DialogCode.Rejected):
             self.plugin.edit_spectrum()
         self.assertEqual(self.store.spectra(), saved)
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
-            QTest.mouseClick(page.delete_button, Qt.LeftButton)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            QTest.mouseClick(page.delete_button, Qt.MouseButton.LeftButton)
         self.assertEqual(page.table.rowCount(), 1)
         page.tabs.setCurrentIndex(1)
 
@@ -325,7 +325,7 @@ class SpectrumEditorTests(ModelFixture):
             return dialog.result()
 
         with patch.object(SpectrumDialog, "exec", material):
-            QTest.mouseClick(page.new_button, Qt.LeftButton)
+            QTest.mouseClick(page.new_button, Qt.MouseButton.LeftButton)
         self.assertEqual(len(self.store.spectra("absorption")), 1)
         dock.project_name.setText(self.store.metadata()["name"])
         self.assertTrue(self.plugin.close_project())
@@ -343,11 +343,11 @@ class SpectrumEditorTests(ModelFixture):
             dialog.name.setText("Example")
             dialog.bands.item(0, 0).setText(bad)
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Rejected)
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
             self.assertTrue(dialog.error.text())
             dialog.bands.item(0, 0).setText("0")
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted)
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted)
             self.assertEqual(dialog.value["values"], [0] + [None] * 7)
 
     def test_point_and_line_assignment_undo_cancel_save_reopen_and_deletion_guard(self):
@@ -398,13 +398,13 @@ class SpectrumEditorTests(ModelFixture):
             self.assertEqual(null_text(layer.getFeature(feature.id())["spectrum_id"]), "")
             layer.undoStack().undo()
             self.plugin.commit_layer(layer)
-            with patch.object(FeatureDialog, "exec", return_value=QDialog.Rejected):
+            with patch.object(FeatureDialog, "exec", return_value=QDialog.DialogCode.Rejected):
                 self.assertFalse(self.plugin.edit_feature(layer=layer, feature_id=feature.id()))
             self.assertFalse(layer.isEditable())
             reopened = load_layer(ModelStore.open(self.path), record)
             self.assertEqual(next(reopened.getFeatures())["spectrum_id"], spectrum_id)
             self.assertEqual(self.plugin.validation_errors(require_spectra=True), [])
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
             with self.assertRaisesRegex(ModelError, "used by"):
                 self.plugin.delete_spectrum()
 

@@ -51,13 +51,13 @@ class RasterSelectionDialog(QDialog):
         browse = QPushButton("Choose raster file…")
         browse.clicked.connect(self.browse)
         layout.addWidget(browse)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setEnabled(self.raster.count() > 0)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.raster.count() > 0)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self.raster.currentIndexChanged.connect(
-            lambda: buttons.button(QDialogButtonBox.Ok).setEnabled(self.raster.currentData() is not None))
+            lambda: buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.raster.currentData() is not None))
 
     def browse(self):
         path, _ = QFileDialog.getOpenFileName(self, "Choose elevation raster", "", "Raster files (*.tif *.tiff *.img *.vrt *.asc);;All files (*)")
@@ -92,7 +92,7 @@ class RastersPage(QWidget):
         self.layer_menu_button.setText("☰")
         self.layer_menu_button.setToolTip("Layer commands")
         self.layer_menu_button.setAccessibleName("Layer commands")
-        self.layer_menu_button.setPopupMode(QToolButton.InstantPopup)
+        self.layer_menu_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.layer_menu_button.setMinimumSize(32, 32)
         self.layer_menu = QMenu(self.layer_menu_button)
         self.new_layer_action = self.layer_menu.addAction("New layer…", lambda: self.controller.run(self.generate_terrain))
@@ -110,8 +110,8 @@ class RastersPage(QWidget):
         self.terrains.itemDoubleClicked.connect(lambda: self.controller.run(self.zoom_terrain))
         layout.addWidget(self.terrains, 1)
         self.details = wrapped_label("")
-        self.details.setTextFormat(Qt.PlainText)
-        self.details.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.details.setTextFormat(Qt.TextFormat.PlainText)
+        self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.details)
         self.zoom_button = QPushButton("Zoom to mesh")
         self.zoom_button.clicked.connect(lambda: self.controller.run(self.zoom_terrain))
@@ -157,7 +157,7 @@ class RastersPage(QWidget):
         text = "No generated terrain yet. Choose Generate terrain from raster to create one."
         if record:
             item = QListWidgetItem(record['name'])
-            item.setData(Qt.UserRole, record['layer_id'])
+            item.setData(Qt.ItemDataRole.UserRole, record['layer_id'])
             self.terrains.addItem(item)
             self.terrains.setCurrentItem(item)
             data = record['generation']
@@ -176,7 +176,7 @@ class RastersPage(QWidget):
     def generate_terrain(self):
         dialog = RasterSelectionDialog(self)
         try:
-            if dialog.exec() == QDialog.Accepted:
+            if dialog.exec() == QDialog.DialogCode.Accepted:
                 record = self.controller.generate_raster_terrain(dialog.selected_raster())
                 self.refresh(record['layer_id'] if record else None)
         finally:

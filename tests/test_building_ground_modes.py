@@ -47,11 +47,11 @@ class BuildingGroundModesTests(unittest.TestCase):
     def assert_editable(self, dialog, editable_rows):
         for row in range(dialog.table.rowCount()):
             flags = dialog.table.item(row, 2).flags()
-            self.assertEqual(bool(flags & Qt.ItemIsEditable), row in editable_rows)
-            self.assertEqual(bool(flags & Qt.ItemIsEnabled), row in editable_rows)
+            self.assertEqual(bool(flags & Qt.ItemFlag.ItemIsEditable), row in editable_rows)
+            self.assertEqual(bool(flags & Qt.ItemFlag.ItemIsEnabled), row in editable_rows)
             # Ground choices do not disable footprint coordinates.
             for col in (0, 1):
-                self.assertTrue(dialog.table.item(row, col).flags() & Qt.ItemIsEditable)
+                self.assertTrue(dialog.table.item(row, col).flags() & Qt.ItemFlag.ItemIsEditable)
 
     def edit_cell(self, dialog, row, column, text):
         dialog.show()
@@ -85,7 +85,7 @@ class BuildingGroundModesTests(unittest.TestCase):
         dialog = self.dialog()
         editor = self.edit_cell(dialog, 1, 2, "17")
         self.assertEqual(self.z_texts(dialog), ["10", "12", "14"])
-        QTest.keyClick(editor, Qt.Key_Return)
+        QTest.keyClick(editor, Qt.Key.Key_Return)
         APP.processEvents()
         self.assertEqual(self.z_texts(dialog), ["10", "17", "14"])
         self.assertEqual(sorted(self.elevations(dialog)[0]), [10, 14, 17])
@@ -105,9 +105,9 @@ class BuildingGroundModesTests(unittest.TestCase):
                 self.assertEqual(self.elevations(dialog), ([10] * 3, [18] * 3))
                 self.assertEqual([dialog.table.item(row, 3).text() for row in range(3)], before_heights)
                 if commit == "click away":
-                    QTest.mouseClick(dialog.name, Qt.LeftButton)
+                    QTest.mouseClick(dialog.name, Qt.MouseButton.LeftButton)
                 else:
-                    QTest.keyClick(editor, Qt.Key_Return if commit == "enter" else Qt.Key_Tab)
+                    QTest.keyClick(editor, Qt.Key.Key_Return if commit == "enter" else Qt.Key.Key_Tab)
                 APP.processEvents()
                 self.assertEqual(self.z_texts(dialog), ["16.25"] * 3)
                 self.assertEqual(self.elevations(dialog), ([16.25] * 3, [24.25] * 3))
@@ -119,7 +119,7 @@ class BuildingGroundModesTests(unittest.TestCase):
         self.set_mode(dialog, "uniform")
         original = list(dialog.building_preview.vertices)
         editor = self.edit_cell(dialog, 0, 2, "99")
-        QTest.keyClick(editor, Qt.Key_Escape)
+        QTest.keyClick(editor, Qt.Key.Key_Escape)
         APP.processEvents()
         self.assertEqual(self.z_texts(dialog), ["10"] * 3)
         self.assertEqual(list(dialog.building_preview.vertices), original)
@@ -162,12 +162,12 @@ class BuildingGroundModesTests(unittest.TestCase):
         self.assertEqual(self.z_texts(dialog), ["-"] * 3)
         self.assertFalse(dialog.building_preview.vertices)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         dialog.table.item(0, 2).setText("15")
         self.assertEqual(self.z_texts(dialog), ["15"] * 3)
         self.assertEqual(self.elevations(dialog)[0], [15] * 3)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
         self.assertEqual([row[3] for row in vertex_rows(dialog.geometry, BUILDING)], [15] * 3)
 
     def test_unresolved_ground_requires_values_without_changing_stored_geometry(self):
@@ -182,7 +182,7 @@ class BuildingGroundModesTests(unittest.TestCase):
         self.assertEqual(dialog.ground_mode.currentData(), "per_point")
         self.assertEqual(self.z_texts(dialog), [""] * 3)
         dialog.validate()
-        self.assertEqual(dialog.result(), QDialog.Rejected)
+        self.assertEqual(dialog.result(), QDialog.DialogCode.Rejected)
         self.assertEqual(bytes(feature.geometry().asWkb()), original)
 
 
@@ -200,7 +200,7 @@ class BuildingGroundPersistenceTests(ModelFixture):
                 dialog.add_values((ring, x, y, 35, height))
             dialog.ground_mode.setCurrentIndex(dialog.ground_mode.findData(mode))
             dialog.validate()
-            self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+            self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
             feature = QgsFeature(layer.fields())
             feature["object_id"], feature["name"], feature["notes"], feature["enabled"] = new_id(), mode, "", 1
             for name, value in dialog.object_attributes().items():

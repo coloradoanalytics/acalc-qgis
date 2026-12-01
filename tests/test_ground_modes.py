@@ -36,10 +36,10 @@ class GroundModesTests(ModelFixture):
                     if mode == "uniform":
                         dialog.table.item(0, 2).setText("37.5")
                     for row in range(dialog.table.rowCount()):
-                        self.assertEqual(bool(dialog.table.item(row, 2).flags() & Qt.ItemIsEditable),
+                        self.assertEqual(bool(dialog.table.item(row, 2).flags() & Qt.ItemFlag.ItemIsEditable),
                                          mode == "per_point" or (mode == "uniform" and row == 0))
                     dialog.validate()
-                    self.assertEqual(dialog.result(), QDialog.Accepted, dialog.error.text())
+                    self.assertEqual(dialog.result(), QDialog.DialogCode.Accepted, dialog.error.text())
                     expected = [37.5] * dialog.table.rowCount() if mode == "uniform" else [r[3] for r in rows_for(kind)]
                     self.assertEqual([row[3] for row in vertex_rows(dialog.geometry, kind)], expected)
                     feature = QgsFeature(layer.fields())

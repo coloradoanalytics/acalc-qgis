@@ -144,7 +144,7 @@ class AreaResultSurfaceTests(ModelFixture):
         self.assertEqual(self.raster().source(), str(newer.resolve()))
         page = self.plugin.dock.results_page
         page.refresh(self.variant)
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             page.clear_button.click()
         self.assertNotIn((self.variant, self.record["layer_id"], self.object_id), self.plugin.result_layers)
         self.assertFalse(newer.parent.exists())
@@ -175,7 +175,7 @@ class AreaResultSurfaceTests(ModelFixture):
         kept = self.raster(variant=other)
         tables = [band for table, record in result_layer_tables(self.store).items()
                   if record["variant_id"] == self.variant for band in band_table_names(table)]
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Yes):
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             page.clear_button.click()
         self.assertIsNone(QgsProject.instance().mapLayer(removed_id))
         self.assertIs(self.raster(variant=other), kept)
@@ -324,7 +324,7 @@ class AreaResultSurfaceTests(ModelFixture):
             self.assertEqual(page.table.item(0, 1).text(), "")
             self.assertEqual(page.table.rowCount(), 1)
             dialog.reject()
-            return QDialog.Rejected
+            return QDialog.DialogCode.Rejected
         with patch.object(FeatureDialog, "exec", inspect):
             self.plugin.open_feature_properties(self.raster().id(), None)
 
@@ -542,7 +542,7 @@ class AreaResultSurfaceTests(ModelFixture):
         canvas.setExtent(layer.extent())
         APP.processEvents()
         pixel = canvas.getCoordinateTransform().transform(104, 4)
-        event = QgsMapMouseEvent(canvas, QEvent.MouseButtonPress, QPoint(round(pixel.x()), round(pixel.y())), Qt.RightButton)
+        event = QgsMapMouseEvent(canvas, QEvent.Type.MouseButtonPress, QPoint(round(pixel.x()), round(pixel.y())), Qt.MouseButton.RightButton)
         menu = QMenu()
         canvas.contextMenuAboutToShow.emit(menu, event)
         display = next(action.menu() for action in menu.actions() if action.text() == "Area result display")

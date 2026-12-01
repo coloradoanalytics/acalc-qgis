@@ -202,7 +202,7 @@ class CalculationDialogTests(ModelFixture):
         dialog = self.open_dialog()
         dialog.panels[self.engine_id].fields["temperature_c"].setValue(24)
         original = self.store.calculation()
-        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.Cancel), \
+        with patch("acalc.plugin.QMessageBox.question", return_value=QMessageBox.StandardButton.Cancel), \
                 patch.object(self.plugin.engine_runner, "start_batch") as start:
             dialog.start()
         start.assert_not_called()

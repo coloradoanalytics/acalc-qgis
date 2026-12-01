@@ -66,7 +66,7 @@ class DirectivityTemplateDialog(QDialog):
         self.profile.verticalHeader().setMinimumSectionSize(24)
         self.profile.verticalHeader().setDefaultSectionSize(30)
         self.profile.horizontalHeader().setMinimumSectionSize(60)
-        self.profile.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.profile.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.profile.setMinimumHeight(175)
         for r, angle in enumerate(range(0, 181, 30)):
             for c, value in enumerate([angle] + [0] * 8):
@@ -95,7 +95,7 @@ class DirectivityTemplateDialog(QDialog):
         self.levels.verticalHeader().setDefaultSectionSize(30)
         self.levels.setHorizontalHeaderLabels([f"{f} Hz" for f in OCTAVE_BANDS])
         self.levels.horizontalHeader().setMinimumSectionSize(60)
-        self.levels.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.levels.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for r, level in enumerate((0, -6, -18)):
             for c in range(8):
                 self.levels.setItem(r, c, QTableWidgetItem(str(level)))
@@ -130,7 +130,7 @@ class DirectivityTemplateDialog(QDialog):
         self.review_label = wrapped_label("Generate to review the table before applying it.")
         layout.addWidget(self.review_label)
         self.review = QTableWidget()
-        self.review.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.review.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.review.setFixedHeight(135)
         self.review.verticalHeader().setMinimumSectionSize(24)
         self.review.verticalHeader().setDefaultSectionSize(30)
@@ -139,8 +139,8 @@ class DirectivityTemplateDialog(QDialog):
         self.error = wrapped_label("")
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.use_button = buttons.button(QDialogButtonBox.Ok)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        self.use_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.use_button.setText("Use generated table")
         self.use_button.setEnabled(False)
         buttons.accepted.connect(self.accept)
@@ -240,9 +240,9 @@ class DirectivityTemplateDialog(QDialog):
             self.preview.set_definition(self.value)
             self.review.setColumnCount(10)
             self.review.setHorizontalHeaderLabels(["Azimuth °", "Elevation °"] + [f"{f} Hz" for f in OCTAVE_BANDS])
-            self.review.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            self.review.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
             self.review.horizontalHeader().setMinimumSectionSize(65)
-            self.review.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.review.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.review.setRowCount(3)
             self.review.show()
             for r, row in enumerate(self.value["directions"][:3]):

@@ -25,6 +25,11 @@ from .layer_presentation import LayerPresentation
 from .result_layers import clear_variant_results, load_result_layer, result_layer_tables, sync_result_layers, result_layer_key
 
 
+def _enum_int(value):
+    """Integer of a Qt enum: PyQt6 enums are not int subclasses."""
+    return value.value if hasattr(value, "value") else int(value)
+
+
 class AcalcPlugin:
     def __init__(self, iface):
         self.iface = iface
@@ -65,9 +70,9 @@ class AcalcPlugin:
         self.dock = ModelDock(self)
         self.layer_presentation = LayerPresentation(self)
         settings = QSettings()
-        area = int(settings.value("acalc/dock_area", int(Qt.RightDockWidgetArea)))
-        if area not in (int(Qt.LeftDockWidgetArea), int(Qt.RightDockWidgetArea), int(Qt.TopDockWidgetArea), int(Qt.BottomDockWidgetArea)):
-            area = int(Qt.RightDockWidgetArea)
+        area = int(settings.value("acalc/dock_area", _enum_int(Qt.DockWidgetArea.RightDockWidgetArea)))
+        if area not in (_enum_int(Qt.DockWidgetArea.LeftDockWidgetArea), _enum_int(Qt.DockWidgetArea.RightDockWidgetArea), _enum_int(Qt.DockWidgetArea.TopDockWidgetArea), _enum_int(Qt.DockWidgetArea.BottomDockWidgetArea)):
+            area = _enum_int(Qt.DockWidgetArea.RightDockWidgetArea)
         self.iface.addDockWidget(Qt.DockWidgetArea(area), self.dock)
         self.dock.visibilityChanged.connect(self.action.setChecked)
         geometry = settings.value("acalc/dock_geometry")
@@ -94,7 +99,7 @@ class AcalcPlugin:
         self.digitizer = None
         settings = QSettings()
         settings.setValue("acalc/dock_visible", self.dock.isVisible())
-        settings.setValue("acalc/dock_area", int(self.iface.mainWindow().dockWidgetArea(self.dock)))
+        settings.setValue("acalc/dock_area", _enum_int(self.iface.mainWindow().dockWidgetArea(self.dock)))
         settings.setValue("acalc/dock_geometry", self.dock.saveGeometry())
         for signal, slot in self._connections:
             try:
@@ -167,7 +172,7 @@ class AcalcPlugin:
 
     def new_project(self):
         dialog = NewProjectDialog(self.dock, self.project.crs())
-        if dialog.exec() != QDialog.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         if not self.prepare_close():
             return
@@ -667,10 +672,10 @@ class AcalcPlugin:
             details.append("calculation parameters")
         details.extend(layer.name() for layer in dirty)
         result = QMessageBox.question(self.dock, "Unsaved Acalc changes", "Save changes to " + ", ".join(details) + "?",
-                                      QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Save)
-        if result == QMessageBox.Cancel:
+                                      QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
+        if result == QMessageBox.StandardButton.Cancel:
             return False
-        if result == QMessageBox.Save:
+        if result == QMessageBox.StandardButton.Save:
             if metadata_dirty:
                 self.save_metadata()
             if calculation_dirty:
@@ -753,7 +758,7 @@ class AcalcPlugin:
         from .project_coordinates import change_coordinates
         store = self.require_store()
         dialog = ProjectCoordinatesDialog(self.dock, store)
-        if dialog.exec() != QDialog.Accepted or not self.prepare_close():
+        if dialog.exec() != QDialog.DialogCode.Accepted or not self.prepare_close():
             return
         if self.digitizer:
             self.digitizer.stop()
@@ -813,7 +818,7 @@ class AcalcPlugin:
                     if count or any(row["layer_id"] == layer.customProperty("acalc/layer_id") for row in saved):
                         usage.append(f"{layer.name()}: {count} in current edit buffer")
             dialog.usage.setText("Shared assignments: " + ("; ".join(usage) if usage else "None"))
-        while dialog.exec() == QDialog.Accepted:
+        while dialog.exec() == QDialog.DialogCode.Accepted:
             try:
                 if create:
                     selected = store.add_spectrum(dialog.name.text(), dialog.value)
@@ -844,7 +849,7 @@ class AcalcPlugin:
                              if column == "spectrum_id" else
                              "Save or discard building and wall layer edits before deleting an absorption spectrum, so undo cannot restore a deleted reference.")
         if QMessageBox.question(self.dock, "Delete spectrum", f"Delete “{record['name']}” from this model?",
-                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         store.delete_spectrum(record["spectrum_id"])
         self.dock.refresh_project(metadata=False)
@@ -879,7 +884,7 @@ class AcalcPlugin:
                     usage.append(f"{layer.name()}: {count} in edit buffer")
             dialog.usage.setText("Shared assignments: " + ("; ".join(usage) if usage else "None") +
                                  ". Editing the principal also changes how existing assignments are aimed.")
-        while dialog.exec() == QDialog.Accepted:
+        while dialog.exec() == QDialog.DialogCode.Accepted:
             try:
                 if create:
                     identity = store.add_directivity(dialog.name.text(), dialog.value)
@@ -907,7 +912,7 @@ class AcalcPlugin:
                for layer in self.project.mapLayers().values() if hasattr(layer, "isEditable")):
             raise ModelError("Save or discard point-source layer edits before deleting directionality, so undo cannot restore a deleted reference.")
         if QMessageBox.question(self.dock, "Delete directionality", f"Delete “{record['name']}” from this model?",
-                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         store.delete_directivity(identity)
         self.dock.refresh_project(metadata=False)
@@ -952,7 +957,7 @@ class AcalcPlugin:
         from .layer_elevation_dialog import SetLayerZDialog
         layer = self.selected_layer()
         dialog = SetLayerZDialog(self.dock, self.require_store(), layer)
-        while dialog.exec() == QDialog.Accepted:
+        while dialog.exec() == QDialog.DialogCode.Accepted:
             try:
                 count = set_layer_z_values(layer, **dialog.options())
                 break
@@ -970,7 +975,7 @@ class AcalcPlugin:
         dialog = ImportLayerDialog(self.dock, store, self.project,
                                    self.iface.activeLayer(), self.dock.current_kind)
         while True:
-            if dialog.exec() != QDialog.Accepted:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             try:
                 record, source_count, object_count = import_layer(store, dialog.source_layer(), dialog.options(), self.project)
@@ -993,7 +998,7 @@ class AcalcPlugin:
         dialog = OsmImportDialog(self.dock, store, self.iface.mapCanvas())
         try:
             while True:
-                if dialog.exec() != QDialog.Accepted:
+                if dialog.exec() != QDialog.DialogCode.Accepted:
                     return
                 # Drawing an extent temporarily hides the dialog and permits
                 # interaction with the rest of QGIS, including model changes.
@@ -1027,8 +1032,8 @@ class AcalcPlugin:
         self._remove_layer(self.selected_layer(), self.selected_record())
 
     def _remove_layer(self, layer, record):
-        answer = QMessageBox.question(self.dock, "Remove model layer", f"Remove “{layer.name()}” from this model and all variants?\n\nIts saved data will remain in the GeoPackage and can be restored from the Model view.", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if answer != QMessageBox.Yes:
+        answer = QMessageBox.question(self.dock, "Remove model layer", f"Remove “{layer.name()}” from this model and all variants?\n\nIts saved data will remain in the GeoPackage and can be restored from the Model view.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
             return
         if layer.isModified():
             raise ModelError("Save or discard this layer’s edits before removing it.")
@@ -1183,7 +1188,7 @@ class AcalcPlugin:
         if duplicate is not None:
             self.open_feature_properties(layer.id(), duplicate.id())
             return True
-        if result != QDialog.Accepted:
+        if result != QDialog.DialogCode.Accepted:
             return False
         self.start_editing(layer)
         remapped = initialize_added_object_fields(layer, kind)
@@ -1346,8 +1351,8 @@ class AcalcPlugin:
         if not ids:
             return False
         prompt = prompt or f"Delete {len(ids)} selected features?"
-        answer = QMessageBox.question(parent if parent is not None else self.dock, "Delete features", prompt + " This can be undone while the layer is in edit mode.", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if answer != QMessageBox.Yes:
+        answer = QMessageBox.question(parent if parent is not None else self.dock, "Delete features", prompt + " This can be undone while the layer is in edit mode.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
             return False
         self.start_editing(layer)
         layer.beginEditCommand("Acalc: delete features")
@@ -1380,8 +1385,8 @@ class AcalcPlugin:
     def discard_layer(self):
         layer = self.selected_layer()
         if layer.isModified():
-            answer = QMessageBox.question(self.dock, "Discard edits", f"Discard unsaved edits to “{layer.name()}”?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-            if answer != QMessageBox.Yes:
+            answer = QMessageBox.question(self.dock, "Discard edits", f"Discard unsaved edits to “{layer.name()}”?", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
                 return
         if layer.isEditable() and not layer.rollBack():
             raise ModelError("Could not discard the edits.")
@@ -1410,7 +1415,7 @@ class AcalcPlugin:
     def show_validation(self):
         errors = self.validation_errors(require_spectra=True)
         if errors:
-            box = QMessageBox(QMessageBox.Warning, "Model validation", f"Found {len(errors)} issue(s).", parent=self.dock)
+            box = QMessageBox(QMessageBox.Icon.Warning, "Model validation", f"Found {len(errors)} issue(s).", parent=self.dock)
             box.setDetailedText("\n".join(errors))
             box.exec()
             self.message(errors[0], error=True)
@@ -1492,8 +1497,8 @@ class AcalcPlugin:
             "The following layers in this Acalc model are in edit mode or have unsaved changes:\n\n"
             + "\n".join(layer.name() for layer in pending)
             + "\n\nSave all these layers, close their edit sessions, and continue?",
-            QMessageBox.Save | QMessageBox.Cancel, QMessageBox.Save)
-        if answer != QMessageBox.Save:
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
+        if answer != QMessageBox.StandardButton.Save:
             return None
         records = {record["table_name"]: record for record in [*store.layers(), *store.layers(archived=True)]}
         self.digitizer.stop()
@@ -1700,7 +1705,7 @@ class AcalcPlugin:
                 self.dock, "Clear results",
                 f"Delete all saved calculation results and result layers for “{name}”?\n\n"
                 "Renamed result layers, model layers and measurements will be kept. This cannot be undone.",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
             return
         owned = result_layer_tables(store)
         targets = [layer for node in self.group.findLayers() if (layer := node.layer()) is not None
@@ -1732,7 +1737,7 @@ class AcalcPlugin:
         config = self.selected_variant()
         if not config:
             return
-        if QMessageBox.question(self.dock, "Delete variant", f"Delete “{config['name']}”? Model layers will be kept.", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+        if QMessageBox.question(self.dock, "Delete variant", f"Delete “{config['name']}”? Model layers will be kept.", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
             self.store.delete_variant(config["variant_id"])
             self.dock.refresh_project(metadata=False)
 
@@ -1740,8 +1745,8 @@ class AcalcPlugin:
         config = self.selected_variant()
         if not config:
             return
-        ids = [item.data(0, Qt.UserRole) for item in self.dock.member_items()
-               if item.checkState(0) == Qt.Checked]
+        ids = [item.data(0, Qt.ItemDataRole.UserRole) for item in self.dock.member_items()
+               if item.checkState(0) == Qt.CheckState.Checked]
         config["definition"]["layer_ids"] = ids
         try:
             self.store.save_variant(config["variant_id"], config["name"], config["definition"])
@@ -1758,7 +1763,7 @@ class AcalcPlugin:
         store = self.require_store()
         dialog = RasterTerrainDialog(self.dock, store, self.iface.mapCanvas(), raster)
         try:
-            if dialog.exec() != QDialog.Accepted:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             if self.store is not store or store.metadata()['crs_wkt'] != dialog.wkt:
                 raise ModelError("The model or its coordinate system changed. Generate terrain again for the current model.")

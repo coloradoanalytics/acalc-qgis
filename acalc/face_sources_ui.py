@@ -34,10 +34,10 @@ class UnattachedSourcesDialog(QDialog):
         layout.addWidget(hint)
         self.table = QTableWidget(len(sources), 3)
         self.table.setHorizontalHeaderLabels(['Source', 'Original surface', 'Action'])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(42)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         for row, source in enumerate(sources):
             self.table.setItem(row, 0, QTableWidgetItem(source['name']))
             original = faces.get(source['face'], {}).get('name')
@@ -56,8 +56,8 @@ class UnattachedSourcesDialog(QDialog):
                 destination.addItem('Move to ' + face['name'], identity)
             self.table.setCellWidget(row, 2, destination)
         layout.addWidget(self.table, 1)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText('Update sources')
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Update sources')
         buttons.accepted.connect(self.apply_changes)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -105,7 +105,7 @@ class FaceSourcesDialog(QDialog):
             if any(source.get('frame') != 'building_local' for source in sources):
                 hint.setText(hint.text() + " Applying aligns existing sources to these axes using the offsets and sizes below.")
         layout.addWidget(hint)
-        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
         preview_page = QWidget()
         preview_layout = QVBoxLayout(preview_page)
@@ -125,11 +125,11 @@ class FaceSourcesDialog(QDialog):
         self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(['Name'] + [f'{label} ({input_unit})' for label in ('X', 'Y', 'Width', 'Height')]
                                             + ['Spectrum', f'Distance from\nsurface ({input_unit})', 'Type'])
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setMinimumSectionSize(90)
-        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Interactive)
         self.table.setColumnWidth(5, 250)
         # Keep the established coordinate/spectrum column indices while showing
         # type beside the name and the spectrum after the position fields.
@@ -157,10 +157,10 @@ class FaceSourcesDialog(QDialog):
         layout.addWidget(self.splitter, 1)
         self.spectrum_preview = SpectrumTable(1, 8)
         self.spectrum_preview.setHorizontalHeaderLabels([f'{band} Hz' for band in OCTAVE_BANDS])
-        self.spectrum_preview.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.spectrum_preview.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.spectrum_preview.horizontalHeader().setMinimumSectionSize(60)
         self.spectrum_preview.verticalHeader().hide()
-        self.spectrum_preview.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.spectrum_preview.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.spectrum_preview.setFixedHeight(88)
         layout.addWidget(self.spectrum_preview)
         self.spectrum_status = QLabel()
@@ -171,8 +171,8 @@ class FaceSourcesDialog(QDialog):
         self.error.setStyleSheet('color: #c24f36;')
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Ok).setText('Apply sources')
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Apply sources')
         buttons.accepted.connect(self.validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -194,18 +194,18 @@ class FaceSourcesDialog(QDialog):
         point = source.get('type') == 'point'
         self.table.insertRow(row)
         name = QTableWidgetItem(source['name'])
-        name.setData(Qt.UserRole, source['id'])
-        name.setData(Qt.UserRole + 1, 'point' if point else 'area')
+        name.setData(Qt.ItemDataRole.UserRole, source['id'])
+        name.setData(Qt.ItemDataRole.UserRole + 1, 'point' if point else 'area')
         self.table.setItem(row, 0, name)
         kind = QTableWidgetItem('Point' if point else 'Area')
-        kind.setFlags(kind.flags() & ~Qt.ItemIsEditable)
+        kind.setFlags(kind.flags() & ~Qt.ItemFlag.ItemIsEditable)
         self.table.setItem(row, 7, kind)
         if point:
             mounting = QComboBox()
             mounting.addItem('Surface point', 'surface')
             mounting.addItem('Standoff point', 'standoff')
-            mounting.setItemData(0, 'Opening, louvre or panel on the face: outward radiation, no reflection from this face.', Qt.ToolTipRole)
-            mounting.setItemData(1, 'Unit mounted clear of the face: an ordinary point source that this face reflects.', Qt.ToolTipRole)
+            mounting.setItemData(0, 'Opening, louvre or panel on the face: outward radiation, no reflection from this face.', Qt.ItemDataRole.ToolTipRole)
+            mounting.setItemData(1, 'Unit mounted clear of the face: an ordinary point source that this face reflects.', Qt.ItemDataRole.ToolTipRole)
             try:
                 current = point_mounting(source)
             except ModelError:
@@ -273,11 +273,11 @@ class FaceSourcesDialog(QDialog):
         self.refresh_preview()
 
     def eventFilter(self, obj, event):
-        if event.type() == QEvent.FocusIn and obj.property('source_id'):
+        if event.type() == QEvent.Type.FocusIn and obj.property('source_id'):
             identity = obj.property('source_id')
             for row in range(self.table.rowCount()):
                 item = self.table.item(row, 0)
-                if item and item.data(Qt.UserRole) == identity and self.table.currentRow() != row:
+                if item and item.data(Qt.ItemDataRole.UserRole) == identity and self.table.currentRow() != row:
                     self.table.selectRow(row)
                     break
             spin = obj if isinstance(obj, QDoubleSpinBox) else obj.parent()
@@ -289,7 +289,7 @@ class FaceSourcesDialog(QDialog):
 
     def select_source(self, row):
         # Commit any active coordinate edit before changing the graphical target.
-        self.table.setFocus(Qt.MouseFocusReason)
+        self.table.setFocus(Qt.FocusReason.MouseFocusReason)
         self.table.selectRow(row)
 
     def update_rectangle(self, row, values):
@@ -308,12 +308,12 @@ class FaceSourcesDialog(QDialog):
         widgets = [self.table.cellWidget(row, column) for column in range(1, 7)]
         if name is None or any(widget is None for widget in widgets):
             return None  # A row is still being constructed.
-        source = dict(id=name.data(Qt.UserRole), name=name.text().strip(), face=self.face_id,
+        source = dict(id=name.data(Qt.ItemDataRole.UserRole), name=name.text().strip(), face=self.face_id,
                       vertex_count=self.vertex_count, spectrum_id=widgets[4].currentData())
         if self.face_id.startswith('roof'):
             source['frame'] = 'building_local'
         source.update(x_m=widgets[0].value(), y_m=widgets[1].value())
-        if name.data(Qt.UserRole + 1) == 'point':
+        if name.data(Qt.ItemDataRole.UserRole + 1) == 'point':
             mounting = self.table.cellWidget(row, 7)
             if mounting is None:
                 return None

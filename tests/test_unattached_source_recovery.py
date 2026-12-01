@@ -80,7 +80,7 @@ class UnattachedSourceRecoveryTests(unittest.TestCase):
         with patch.object(FaceSourcesDialog, 'exec', adjust):
             editor.edit_face_sources()
         editor.validate()
-        self.assertEqual(editor.result(), QDialog.Accepted, editor.error.text())
+        self.assertEqual(editor.result(), QDialog.DialogCode.Accepted, editor.error.text())
         self.assertEqual(editor.face_sources[0]['x_m'], 1)
         self.assertEqual(original['face'], 'roof:0:2:3')
         self.assertEqual(original['frame'], 'roof_top_edge')
@@ -103,7 +103,7 @@ class UnattachedSourceRecoveryTests(unittest.TestCase):
             editor.edit_unattached_sources()
         self.assertEqual(editor.face_sources, [original])
         editor.validate()
-        self.assertNotEqual(editor.result(), QDialog.Accepted)
+        self.assertNotEqual(editor.result(), QDialog.DialogCode.Accepted)
         self.assertIn('attached face changed', editor.error.text())
 
     def test_remove_orphan_preserves_other_sources_and_outer_cancel_is_draft_only(self):
@@ -123,7 +123,7 @@ class UnattachedSourceRecoveryTests(unittest.TestCase):
         self.assertEqual(editor.face_sources, [attached])
         self.assertFalse(editor.unattached_sources_button.isVisible())
         editor.reject()
-        self.assertEqual(editor.result(), QDialog.Rejected)
+        self.assertEqual(editor.result(), QDialog.DialogCode.Rejected)
         self.assertIsNone(editor.geometry)
         reopened = self.editor([original, attached])
         self.assertEqual(reopened.face_sources, [original, attached])

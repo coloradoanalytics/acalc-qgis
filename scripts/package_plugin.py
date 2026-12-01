@@ -45,7 +45,7 @@ def refresh_index(releases):
                     f"[BUILD-INFO.json]({version}/BUILD-INFO.json) |")
     content = """# Acalc for QGIS releases
 
-Download the versioned plugin installer and keep it zipped. In QGIS 3.34–3.99,
+Download the versioned plugin installer and keep it zipped. In QGIS 3.34–3.99 or QGIS 4,
 use **Plugins → Manage and Install Plugins → Install from ZIP**. QGIS supplies
 Python/GDAL; no extra Python packages are required.
 
@@ -103,7 +103,7 @@ def source_state(input_hashes):
 def install_readme(version, filename):
     return f"""# Acalc for QGIS {version}
 
-Download [{filename}]({download_url(version)}); keep it zipped. In QGIS 3.34–3.99, use
+Download [{filename}]({download_url(version)}); keep it zipped. In QGIS 3.34–3.99 or QGIS 4, use
 **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file,
 then enable **Acalc**. The installed plugin folder is `acalc/`.
 This is the plugin installer, not the repository source ZIP.

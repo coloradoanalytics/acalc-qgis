@@ -151,7 +151,7 @@ class AreaResultView(QWidget):
 
     def eventFilter(self, obj, event):
         from qgis.PyQt.QtCore import QEvent
-        if event.type() == QEvent.Leave:
+        if event.type() == QEvent.Type.Leave:
             self.timer.stop()
             self.cursor = None
             self.marker.hide()

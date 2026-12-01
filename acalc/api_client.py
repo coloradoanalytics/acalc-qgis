@@ -179,7 +179,7 @@ class ApiClient(QObject):
         method = method.upper()
         request = QNetworkRequest(QUrl(absolute))
         request.setRawHeader(b"Accept", b"application/json")
-        request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
+        request.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.ManualRedirectPolicy)
         self._authorize(request, method, absolute)
         payload = b""
         if json_data is not None:
@@ -187,7 +187,7 @@ class ApiClient(QObject):
                 payload = json.dumps(json_data, allow_nan=False, separators=(",", ":")).encode("utf-8")
             except (TypeError, ValueError, OverflowError) as error:
                 raise ModelError("The calculation request cannot be encoded as finite JSON: " + str(error)) from error
-            request.setHeader(QNetworkRequest.ContentTypeHeader, "application/json")
+            request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
         reply = self.manager.sendCustomRequest(request, method.encode("ascii"), payload)
         timer = QTimer(self)
         timer.setSingleShot(True)
@@ -208,7 +208,7 @@ class ApiClient(QObject):
         absolute = self.resolve_url(url)
         request = QNetworkRequest(QUrl(absolute))
         request.setRawHeader(b"Accept", media_type.encode("ascii"))
-        request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.ManualRedirectPolicy)
+        request.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.ManualRedirectPolicy)
         self._authorize(request, "GET", absolute)
         output = open(path, "wb")
         reply = self.manager.get(request)
@@ -230,7 +230,7 @@ class ApiClient(QObject):
             return
         if reply.isOpen():
             chunk = bytes(reply.readAll())
-            status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+            status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
             if item.get("file") is not None and status and 200 <= status < 300:
                 # Artifacts stream to disk; only error bodies are buffered.
                 item["written"] += len(chunk)
@@ -263,7 +263,7 @@ class ApiClient(QObject):
             return
         item["timer"].stop()
         item["timer"].deleteLater()
-        status = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+        status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
         headers = {bytes(key).decode("latin-1").lower(): bytes(value).decode("latin-1")
                    for key, value in reply.rawHeaderPairs()}
         self._redact(headers)
@@ -286,7 +286,7 @@ class ApiClient(QObject):
             if status and not 200 <= status < 300:
                 diagnostic = data.get("error") if data else None
                 error = self._http_error(status, diagnostic)
-            elif reply.error() != QNetworkReply.NoError:
+            elif reply.error() != QNetworkReply.NetworkError.NoError:
                 error = ApiError("Could not reach the calculation engine: " + self._redact(reply.errorString()),
                                  status=status, transient=True)
             elif error is None and not headers.get("content-type", "").lower().split(";", 1)[0].strip() == "application/json":
@@ -306,7 +306,7 @@ class ApiClient(QObject):
             except (ValueError, UnicodeError, AttributeError):
                 diagnostic = None
             error = self._http_error(status, diagnostic)
-        elif error is None and reply.error() != QNetworkReply.NoError:
+        elif error is None and reply.error() != QNetworkReply.NetworkError.NoError:
             error = ApiError("Could not reach the calculation engine: " + self._redact(reply.errorString()),
                              status=status, transient=True)
         elif error is None and headers.get("content-type", "").lower().split(";", 1)[0].strip() != item["media_type"]:

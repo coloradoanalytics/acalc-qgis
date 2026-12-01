@@ -18,7 +18,7 @@ from .run_info import calculation_scene_counts, path_counts_help, path_counts_te
 
 def explanation(text):
     label = QLabel(text)
-    label.setTextFormat(Qt.PlainText)
+    label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     return label
 
@@ -38,7 +38,7 @@ class CalculationPage(QWidget):
         self.engine = QComboBox(self)
         self.engine.hide()
         self.engine.setMinimumContentsLength(20)
-        self.engine.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.engine.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.engine.currentIndexChanged.connect(self._engine_changed)
         actions = QHBoxLayout()
         self.check_button = QPushButton("Validate model")
@@ -51,7 +51,7 @@ class CalculationPage(QWidget):
         for widget in (self.check_button, self.calculate_button, self.back_calculate_button):
             actions.addWidget(widget)
         outer.addLayout(actions)
-        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(10)
         self.splitter.setStyleSheet(
@@ -73,12 +73,12 @@ class CalculationPage(QWidget):
         messages_layout.addLayout(messages_header)
         self.messages = QPlainTextEdit()
         self.messages.setReadOnly(True)
-        self.messages.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.messages.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.messages.setMinimumHeight(80)
         self.messages.setAccessibleName("Calculation messages")
         messages_layout.addWidget(self.messages, 1)
         self.splitter.addWidget(messages_panel)
-        self.splitter.handle(1).setCursor(Qt.SplitVCursor)
+        self.splitter.handle(1).setCursor(Qt.CursorShape.SplitVCursor)
         self.splitter.handle(1).setToolTip("Drag to resize the variant tree and calculation messages.")
         self.splitter.setStretchFactor(0, 2)
         self.splitter.setStretchFactor(1, 1)
@@ -114,7 +114,7 @@ class CalculationPage(QWidget):
             self.engine.clear()
             for engine in available_engines():
                 self.engine.addItem(engine.name, engine.id)
-                self.engine.setItemData(self.engine.count() - 1, engine.name, Qt.ToolTipRole)
+                self.engine.setItemData(self.engine.count() - 1, engine.name, Qt.ItemDataRole.ToolTipRole)
             self.engine.setCurrentIndex(self.engine.findData(selected) if selected else (0 if self.engine.count() else -1))
             self._engine_project = project
         finally:
@@ -166,7 +166,7 @@ class ResultsPage(QWidget):
         self.variant.currentIndexChanged.connect(self.show_results)
         layout.addWidget(self.variant)
         self.summary = explanation("No stored calculation results.")
-        self.summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.summary)
         self.details_button = QPushButton("Run details…")
         self.details_button.setEnabled(False)
@@ -180,10 +180,10 @@ class ResultsPage(QWidget):
         self.table = SpectrumTable(0, 10)
         self.table.setHorizontalHeaderLabels(["Receiver / type", "dBA"] +
                                              [f"{band} Hz" for band in (63, 125, 250, 500, 1000, 2000, 4000, 8000)])
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         layout.addWidget(self.table, 0 if area else 1)
         if measurement_values is not None:
             layout.addWidget(explanation(
@@ -194,7 +194,7 @@ class ResultsPage(QWidget):
             self.table.setFixedHeight(82)
             self.table.setHorizontalHeaderLabels(["Closest point", "dBA"] + [f"{band} Hz" for band in (63,125,250,500,1000,2000,4000,8000)])
             self.table.horizontalHeader().setMinimumSectionSize(65)
-            self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.area_view.sample_changed.connect(self.show_area_sample)
         if receiver is None:
             self.table.cellDoubleClicked.connect(self.open_receiver)
@@ -221,7 +221,7 @@ class ResultsPage(QWidget):
             self._details_text = QPlainTextEdit()
             self._details_text.setReadOnly(True)
             layout.addWidget(self._details_text)
-            buttons = QDialogButtonBox(QDialogButtonBox.Close)
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
             buttons.rejected.connect(self._details_dialog.reject)
             layout.addWidget(buttons)
         self._details_dialog.setWindowTitle("Run details — " + self.variant.currentText())
@@ -354,13 +354,13 @@ class ResultsPage(QWidget):
             is_measurement = (result["layer_id"], result["object_id"]) in measurement_ids
             suffix = " · Measurement · Measured" if measured else " · Measurement · Calculated" if is_measurement else " · Area" if is_area else ""
             receiver = QTableWidgetItem(result["receiver_name"] + suffix)
-            receiver.setData(Qt.UserRole, (result["layer_id"], result["object_id"]))
+            receiver.setData(Qt.ItemDataRole.UserRole, (result["layer_id"], result["object_id"]))
             receiver.setToolTip("Double-click to open " + ("Measurement properties" if measured else "receiver properties and results"))
             self.table.setItem(row, 0, receiver)
             numbers = [result["broadband_a_db"]] + result["octave_levels"]
             for column, value in enumerate(numbers, start=1):
                 item = QTableWidgetItem("" if is_area else (("" if measured else "−∞") if value is None else f"{value:.1f}"))
-                item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.table.setItem(row, column, item)
 
     def update_measurement_comparison(self, *args):
@@ -384,7 +384,7 @@ class ResultsPage(QWidget):
                      "" if result is None else "−∞" if predicted is None else f"{predicted:.1f}", difference)
             for row, text in enumerate(texts):
                 item = QTableWidgetItem(text)
-                item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 item.setToolTip("Difference = calculated − measured (dB). Positive means the calculation is higher. Blank means unavailable; −∞ means zero calculated energy.")
                 self.table.setItem(row, column, item)
 
@@ -399,13 +399,13 @@ class ResultsPage(QWidget):
         numbers = [result["broadband_a_db"], *result["octave_levels"]] if result else [None]*9
         for column, value in enumerate(numbers, 1):
             item = QTableWidgetItem("" if result is None else "−∞" if value is None else f"{value:.1f}")
-            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.table.setItem(0, column, item)
 
     def open_receiver(self, row, column):
         item = self.table.item(row, 0)
         if item is not None:
-            layer_id, object_id = item.data(Qt.UserRole)
+            layer_id, object_id = item.data(Qt.ItemDataRole.UserRole)
             self.controller.run(lambda: self.controller.open_receiver_results(
                 layer_id, object_id, self.variant.currentData()))
 

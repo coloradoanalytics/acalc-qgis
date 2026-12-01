@@ -16,9 +16,9 @@ class DirectivityCanvas(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(280, 200)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setFocusPolicy(Qt.StrongFocus)
-        self.setCursor(Qt.OpenHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
         self.setAccessibleName("3D directionality preview")
         self.setToolTip("Drag to orbit · Scroll to zoom · Double-click to reset\nOrange: principal · Blue: reference axis")
         self.azimuth, self.elevation, self.zoom = -45., 28., 1.
@@ -75,11 +75,11 @@ class DirectivityCanvas(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         palette = self.palette()
-        base, text = palette.color(QPalette.Base), palette.color(QPalette.Text)
+        base, text = palette.color(QPalette.ColorRole.Base), palette.color(QPalette.ColorRole.Text)
         dark = base.lightness() < 128
-        neutral = palette.color(QPalette.Mid)
+        neutral = palette.color(QPalette.ColorRole.Mid)
         green = QColor("#9bcfbd" if dark else "#367b66")
         orange = QColor("#ffbc81" if dark else "#a24b08")
         blue = QColor("#99cdec" if dark else "#256f9a")
@@ -111,7 +111,7 @@ class DirectivityCanvas(QWidget):
         for face in faces:
             painter.drawPolygon(QPolygonF([project(v) for v in face]))
         painter.setBrush(text)
-        painter.setPen(Qt.NoPen)
+        painter.setPen(Qt.PenStyle.NoPen)
         painter.drawEllipse(origin, 3, 3)
         labels = []
 
@@ -148,12 +148,12 @@ class DirectivityCanvas(QWidget):
             painter.drawText(q + QPointF(3, -3), label)
         if self.message:
             painter.setPen(text)
-            painter.drawText(self.rect().adjusted(8, 6, -8, -6), Qt.AlignTop | Qt.TextWordWrap, self.message)
+            painter.drawText(self.rect().adjusted(8, 6, -8, -6), Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, self.message)
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             self._drag = event.pos()
-            self.setCursor(Qt.ClosedHandCursor)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
 
     def mouseMoveEvent(self, event):
@@ -166,7 +166,7 @@ class DirectivityCanvas(QWidget):
 
     def mouseReleaseEvent(self, event):
         self._drag = None
-        self.setCursor(Qt.OpenHandCursor)
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def wheelEvent(self, event):
         self.zoom = max(.5, min(1.7, self.zoom * (1.1 if event.angleDelta().y() > 0 else 1/1.1)))
@@ -244,12 +244,12 @@ class PolarProfile(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         palette = self.palette()
-        painter.fillRect(self.rect(), palette.color(QPalette.Base))
+        painter.fillRect(self.rect(), palette.color(QPalette.ColorRole.Base))
         centre = QPointF(self.width()/2, self.height()/2 - 5)
         scale = min((self.width()-100)/2, (self.height()-45)/2)
-        painter.setPen(QPen(palette.color(QPalette.Mid), 1))
+        painter.setPen(QPen(palette.color(QPalette.ColorRole.Mid), 1))
         for fraction in (1/3, 2/3, 1):
             painter.drawEllipse(centre, scale*fraction, scale*fraction)
         painter.drawLine(centre-QPointF(scale, 0), centre+QPointF(scale, 0))
@@ -258,13 +258,13 @@ class PolarProfile(QWidget):
             for angle, level in self.points + [(360-a, v) for a, v in reversed(self.points)]:
                 radius = scale * (.08+.92*max(0, min(1, (level+30)/36)))
                 polygon.append(centre + QPointF(radius*math.cos(math.radians(angle)), -radius*math.sin(math.radians(angle))))
-            color = QColor("#9bcfbd" if palette.color(QPalette.Base).lightness() < 128 else "#367b66")
+            color = QColor("#9bcfbd" if palette.color(QPalette.ColorRole.Base).lightness() < 128 else "#367b66")
             painter.setPen(QPen(color, 2))
             fill = QColor(color)
             fill.setAlpha(35)
             painter.setBrush(fill)
             painter.drawPolygon(QPolygonF(polygon))
-        painter.setPen(palette.color(QPalette.Text))
+        painter.setPen(palette.color(QPalette.ColorRole.Text))
         painter.drawText(centre+QPointF(scale+7, 5), "0°")
         painter.drawText(centre-QPointF(scale+43, -5), "180°")
         painter.drawText(8, self.height()-7, f"{self.frequency:g} Hz · profile points")
