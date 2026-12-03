@@ -159,6 +159,8 @@ The request and result contract for ISO 9613-2 calculations is documented in
   engine-independent readers and writers.
 - [Calculation API](docs/API.md): the HTTP/JSON contract with calculation engines.
 - [CadnaA export](docs/CADNAA_EXPORT.md): export support and verification limits.
+- [Headless command-line tool](docs/HEADLESS.md): inspect models and run
+  calculations without QGIS, with JSON output for scripts and AI agents.
 
 ## Development
 
@@ -240,6 +242,22 @@ QT_QPA_PLATFORM=offscreen ACALC_QGIS_REPO="$PWD" timeout 30s qgis \
   --code "$PWD/scripts/smoke_qgis.py"
 ```
 
+### Command-line tool
+
+`python3 -m acalc.headless` works on a model file without QGIS; it needs only
+GDAL's Python bindings. Each command prints one JSON document:
+
+```bash
+python3 -m acalc.headless info model.gpkg        # layers, variants, settings, runs
+python3 -m acalc.headless validate model.gpkg    # dry run, no network
+python3 -m acalc.headless run model.gpkg         # calculate and save results
+python3 -m acalc.headless results model.gpkg     # saved receiver levels
+```
+
+See [docs/HEADLESS.md](docs/HEADLESS.md) for all commands, exit codes, engine
+settings and a usage guide for AI agents. The tool is not part of the plugin
+ZIP; run it from a checkout of this repository.
+
 ### Code layout
 
 The plugin package is `acalc/`. Principal modules:
@@ -253,6 +271,8 @@ The plugin package is `acalc/`. Principal modules:
 - `api_connections.py` / `api_settings_ui.py`: named engine connections and capability discovery.
 - `api_client.py` / `engine_runner.py`: asynchronous HTTP requests and the calculation lifecycle.
 - `api_model.py`: normalized model snapshots and atomic result persistence.
+- `api_protocol.py`: protocol rules shared by the Qt client and the headless tool (no QGIS or Qt imports).
+- `headless/`: the command-line tool; see [docs/HEADLESS.md](docs/HEADLESS.md).
 - `calculation_settings.py` / `calculation_ui.py`: calculation settings and saved results.
 - `raster_terrain.py` / `raster_elevation.py`: adaptive terrain triangulation and raster sampling.
 - `building_preview.py`: interactive 3D building display.

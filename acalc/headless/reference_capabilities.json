@@ -1,0 +1,502 @@
+{
+ "capabilities": {
+  "algorithm_revision": "sha256:fdef4f9e013d9c594d05b3c747334ed55b62560a5649a8b9e65be84fbdff0e77",
+  "api_version": "1.2",
+  "atmospheric_absorption": "ISO 9613-1:1993",
+  "component_profiles": [
+   {
+    "category": "terrain_construction",
+    "id": "acalc_schema11",
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "breakline_definitions": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "vertices": {
+          "items": {
+           "oneOf": [
+            {
+             "additionalProperties": false,
+             "properties": {
+              "position": {
+               "items": {
+                "type": "number"
+               },
+               "maxItems": 3,
+               "minItems": 3,
+               "type": "array"
+              }
+             },
+             "required": [
+              "position"
+             ],
+             "type": "object"
+            },
+            {
+             "additionalProperties": false,
+             "properties": {
+              "inference_id": {
+               "minLength": 1,
+               "type": "string"
+              }
+             },
+             "required": [
+              "inference_id"
+             ],
+             "type": "object"
+            }
+           ]
+          },
+          "minItems": 2,
+          "type": "array"
+         }
+        },
+        "required": [
+         "id",
+         "vertices"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "breaklines": {
+       "items": {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "maxItems": 3,
+         "minItems": 3,
+         "type": "array"
+        },
+        "minItems": 2,
+        "type": "array"
+       },
+       "type": "array"
+      },
+      "construction_profile": {
+       "const": "acalc_schema11"
+      },
+      "inference_points": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "minLength": 1,
+          "type": "string"
+         },
+         "position_xy": {
+          "items": {
+           "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+         }
+        },
+        "required": [
+         "id",
+         "position_xy"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "samples": {
+       "items": {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       "type": "array"
+      }
+     },
+     "type": "object"
+    },
+    "restrictions": [
+     "2.5D ground; immutable initial surface for all inference targets; explicit surveyed elevations cannot conflict by more than 1e-7m",
+     "Sorted insertion and pinned Spade version; cross-backend terrain equivalence remains unverified",
+     "Nearest-hull extension; singleton and collinear coverage conventions as API.md"
+    ],
+    "revision": "iso-rust-cdt-spade-2.15.1-lexicographic-v1",
+    "verification_status": "partially_verified"
+   },
+   {
+    "category": "attachment_placement",
+    "id": "acalc_schema11",
+    "input_schema": {
+     "additionalProperties": false,
+     "oneOf": [
+      {
+       "not": {
+        "anyOf": [
+         {
+          "required": [
+           "width_m"
+          ]
+         },
+         {
+          "required": [
+           "height_m"
+          ]
+         }
+        ]
+       },
+       "properties": {
+        "distance_m": {
+         "const": 0
+        },
+        "mounting": {
+         "const": "surface"
+        }
+       },
+       "required": [
+        "mounting"
+       ]
+      },
+      {
+       "not": {
+        "anyOf": [
+         {
+          "required": [
+           "width_m"
+          ]
+         },
+         {
+          "required": [
+           "height_m"
+          ]
+         }
+        ]
+       },
+       "properties": {
+        "distance_m": {
+         "minimum": 0.05
+        },
+        "mounting": {
+         "const": "standoff"
+        }
+       },
+       "required": [
+        "mounting",
+        "distance_m"
+       ]
+      },
+      {
+       "not": {
+        "anyOf": [
+         {
+          "required": [
+           "distance_m"
+          ]
+         },
+         {
+          "required": [
+           "mounting"
+          ]
+         }
+        ]
+       },
+       "required": [
+        "width_m",
+        "height_m"
+       ]
+      }
+     ],
+     "properties": {
+      "distance_m": {
+       "minimum": 0,
+       "type": "number"
+      },
+      "frame": {
+       "enum": [
+        "building_local",
+        "roof_top_edge",
+        "legacy_world"
+       ]
+      },
+      "height_m": {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "mounting": {
+       "enum": [
+        "surface",
+        "standoff"
+       ]
+      },
+      "placement_profile": {
+       "const": "acalc_schema11"
+      },
+      "width_m": {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "x_m": {
+       "minimum": 0,
+       "type": "number"
+      },
+      "y_m": {
+       "minimum": 0,
+       "type": "number"
+      }
+     },
+     "required": [
+      "placement_profile",
+      "x_m",
+      "y_m"
+     ],
+     "type": "object"
+    },
+    "restrictions": [
+     "Authored face identities retained; planar whole-rectangle containment required; surface points and rectangles use the outward physical launch restriction and no host reflection; standoff points are ordinary points at least 0.05 m from the face, reflected by the host; any point source 1e-7 to 0.05 m from a building face it projects onto is rejected"
+    ],
+    "revision": "iso-rust-face-placement-v3",
+    "verification_status": "partially_verified"
+   },
+   {
+    "category": "miscellaneous_attenuation",
+    "id": "iso9613_2024_foliage_simplified_acalc_v1",
+    "input_schema": {
+     "additionalProperties": false,
+     "properties": {
+      "boundary": {
+       "items": {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       "minItems": 3,
+       "type": "array"
+      },
+      "canopy_height_m": {
+       "exclusiveMinimum": 0,
+       "type": "number"
+      },
+      "id": {
+       "minLength": 1,
+       "type": "string"
+      },
+      "kind": {
+       "const": "foliage"
+      },
+      "method_profile": {
+       "const": "iso9613_2024_foliage_simplified_acalc_v1"
+      }
+     },
+     "required": [
+      "id",
+      "kind",
+      "method_profile",
+      "boundary",
+      "canopy_height_m"
+     ],
+     "type": "object"
+    },
+    "restrictions": [
+     "Dense vegetation applicability is an input declaration",
+     "5km arc; no relevant vertical ray, chord >=10km or XY-turnback arc; clear vertical-wall bounces preserve one unfolded arc",
+     "Overlapping volumes united; 10\u201320m short row, >20m per-metre row capped at200m; below10m no table loss"
+    ],
+    "revision": "iso-rust-foliage-arc5000-v1",
+    "verification_status": "partially_verified"
+   }
+  ],
+  "coordinates": "Cartesian metres, one vertical datum; acoustic XYZ distinct from ground references",
+  "features": [
+   "line_sources",
+   "emission_zones",
+   "terrain_samples",
+   "terrain_inference",
+   "mixed_ground",
+   "building_solids",
+   "building_roof_mesh",
+   "building_attached_sources",
+   "polyline_barriers",
+   "reflecting_barriers",
+   "planar_reflectors",
+   "directivity_tables",
+   "directivity_orientation_matrix",
+   "roof_reflections",
+   "nonvertical_reflections",
+   "foliage_simple",
+   "mean_path_height",
+   "extended_long_term",
+   "reflected_long_term",
+   "irregular_terrain_long_term",
+   "reflected_screening",
+   "screened_extended_sources",
+   "reflected_extended_sources",
+   "area_receiver_totals",
+   "area_receiver_rasters",
+   "pathway_warnings",
+   "prepared_geometry",
+   "path_diagnostics",
+   "integration_reports",
+   "pruning_strategy",
+   "source_receiver_transfers"
+  ],
+  "frequencies_hz": [
+   63,
+   125,
+   250,
+   500,
+   1000,
+   2000,
+   4000,
+   8000
+  ],
+  "ground": "Deterministic staged 2.5D constrained terrain; ground regions support ordered_last_wins and nonoverlapping_schema11",
+  "ground_methods": [
+   "general",
+   "mean_path_height"
+  ],
+  "ground_region_policies": [
+   "ordered_last_wins",
+   "nonoverlapping_schema11"
+  ],
+  "implementation": {
+   "build_revision": "sha256:d3c1859a592d0eef8fd12637269b5e04cd9d3e1dc2d59bdb63e0346166e0dbd1",
+   "name": "iso_rust",
+   "version": "0.1.4"
+  },
+  "limitations": [
+   "No declaration of ISO 17534 conformity. Published complete ISO/TR 17534-3 scene cases have not been verified for this 2024 implementation.",
+   "Ground method is user-selected; irregular terrain is retained and does not prevent general-ground or long-term calculation. Their applicability on irregular terrain is an unverified engineering extension. Mean_path_height requires its porous-ground, non-pure-tone A-weighted applicability declarations.",
+   "Screened nonvertical reflections and nonvertical reflected long-term correction are unsupported.",
+   "Reflected vertical screening, lateral/mixed section treatment, bent mean-height ground and the total-contribution cap follow ALGORITHM.md engine interpretations; their full independent scene verification is pending.",
+   "Joint finite-edge contact solving uses automatic support discovery with full route validation. Exhaustive topology coverage and global minimum-path discovery are unverified. An incomplete search keeps its found routes and reports the family-cap bound of what it may have missed as omitted energy.",
+   "Building-surface input power describes exterior radiation; no automatic +3 dB host gain or zero-length host reflection is added.",
+   "The special long-term industrial-screening recommendation of ISO 9613-2:2024 7.4.1 Note1 is excluded; ordinary ground/screening coupling remains.",
+   "Industrial/housing aggregate regions, detailed forest models, raw directivity-catalog conversion and inverse fitting have no implemented profile. The source_receiver_transfers capability supplies reference contributions for client-side fitting of homogeneous source powers; it does not perform an inverse fit.",
+   "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. No reflector-prefix or queue heuristic energy pruning is used.",
+   "Legacy receiver_margin_db is accepted for compatibility but ignored; receiver-relative pruning has been removed.",
+   "Pruning strategies dba/dbc are automatic and empirical: before each reflection order, contributions whose weighted upper bound is below the quietest receiver's weighted level less 10 log10(source count) + 15 dB (dBA) or + 20 dB (dBC) are skipped. Weighted totals were within about 0.01 dB of unpruned results in the recorded tests; individual octave bands can lose more. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
+   "Reflection order and numerical integration settings require convergence review for the application. A problem confined to one source/receiver/reflection pathway does not stop the run: it is reported as a receiver warning, bounded (in omitted energy) or unbounded (receiver marked incomplete). Other errors stop the calculation.",
+   "Extended sources use positive adaptive quadrature with conservative transition treatment; reports distinguish discrepancy checks from certified unresolved-boundary coverage.",
+   "Terrain triangulation and attachment revision identities are Rust-specific; identical preparation across backends remains unverified."
+  ],
+  "max_reflect_order": 5,
+  "method": "ISO 9613-2:2024",
+  "profile_limits": {
+   "coordinate_magnitude_m": 1000000000,
+   "directivity_orthonormality_tolerance": 1e-08,
+   "joint_contact_enclosure_width_m": 0.01,
+   "max_area_depth": 24,
+   "max_faces": 10000,
+   "max_grid_candidates": 1000000,
+   "max_joint_contact_boxes_per_sequence": 20000,
+   "max_joint_contact_sequences_per_choice": 256,
+   "max_joint_contact_supports": 16,
+   "max_path_diagnostic_records": 100000,
+   "max_polygon_vertices": 10000,
+   "max_receiver_areas": 10000,
+   "max_sources": 10000,
+   "max_terrain_observations": 250000,
+   "max_triangles_per_source": 10000,
+   "sound_power_db_max": 300,
+   "sound_power_db_min": -200
+  },
+  "profiles": [
+   {
+    "features": [
+     "line_sources",
+     "emission_zones",
+     "terrain_samples",
+     "terrain_inference",
+     "mixed_ground",
+     "building_solids",
+     "building_roof_mesh",
+     "building_attached_sources",
+     "polyline_barriers",
+     "reflecting_barriers",
+     "planar_reflectors",
+     "directivity_tables",
+     "directivity_orientation_matrix",
+     "roof_reflections",
+     "nonvertical_reflections",
+     "foliage_simple",
+     "mean_path_height",
+     "extended_long_term",
+     "reflected_long_term",
+     "irregular_terrain_long_term",
+     "reflected_screening",
+     "screened_extended_sources",
+     "reflected_extended_sources",
+     "area_receiver_totals",
+     "area_receiver_rasters",
+     "pathway_warnings",
+     "prepared_geometry",
+     "path_diagnostics",
+     "integration_reports",
+     "pruning_strategy",
+     "source_receiver_transfers"
+    ],
+    "ground_methods": [
+     "general",
+     "mean_path_height"
+    ],
+    "id": "iso_rust_2024",
+    "meteorological_modes": [
+     "downwind",
+     "long_term"
+    ],
+    "restrictions": [
+     "No declaration of ISO 17534 conformity. Published complete ISO/TR 17534-3 scene cases have not been verified for this 2024 implementation.",
+     "Ground method is user-selected; irregular terrain is retained and does not prevent general-ground or long-term calculation. Their applicability on irregular terrain is an unverified engineering extension. Mean_path_height requires its porous-ground, non-pure-tone A-weighted applicability declarations.",
+     "Screened nonvertical reflections and nonvertical reflected long-term correction are unsupported.",
+     "Reflected vertical screening, lateral/mixed section treatment, bent mean-height ground and the total-contribution cap follow ALGORITHM.md engine interpretations; their full independent scene verification is pending.",
+     "Joint finite-edge contact solving uses automatic support discovery with full route validation. Exhaustive topology coverage and global minimum-path discovery are unverified. An incomplete search keeps its found routes and reports the family-cap bound of what it may have missed as omitted energy.",
+     "Building-surface input power describes exterior radiation; no automatic +3 dB host gain or zero-length host reflection is added.",
+     "The special long-term industrial-screening recommendation of ISO 9613-2:2024 7.4.1 Note1 is excluded; ordinary ground/screening coupling remains.",
+     "Industrial/housing aggregate regions, detailed forest models, raw directivity-catalog conversion and inverse fitting have no implemented profile. The source_receiver_transfers capability supplies reference contributions for client-side fitting of homogeneous source powers; it does not perform an inverse fit.",
+     "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. No reflector-prefix or queue heuristic energy pruning is used.",
+     "Legacy receiver_margin_db is accepted for compatibility but ignored; receiver-relative pruning has been removed.",
+     "Pruning strategies dba/dbc are automatic and empirical: before each reflection order, contributions whose weighted upper bound is below the quietest receiver's weighted level less 10 log10(source count) + 15 dB (dBA) or + 20 dB (dBC) are skipped. Weighted totals were within about 0.01 dB of unpruned results in the recorded tests; individual octave bands can lose more. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
+     "Reflection order and numerical integration settings require convergence review for the application. A problem confined to one source/receiver/reflection pathway does not stop the run: it is reported as a receiver warning, bounded (in omitted energy) or unbounded (receiver marked incomplete). Other errors stop the calculation.",
+     "Extended sources use positive adaptive quadrature with conservative transition treatment; reports distinguish discrepancy checks from certified unresolved-boundary coverage.",
+     "Terrain triangulation and attachment revision identities are Rust-specific; identical preparation across backends remains unverified."
+    ],
+    "verification_status": "partially_verified"
+   }
+  ],
+  "progress_task_points": {
+   "area_source": 3,
+   "line_source": 2,
+   "point_source": 1,
+   "preparation": 1
+  },
+  "pruning_strategies": [
+   "dba",
+   "dbc"
+  ],
+  "quality_guidance": [
+   "ISO 17534-1:2015 quality framework; accessible clauses reviewed, full declaration provisions unverified",
+   "ISO/TR 17534-3:2015 recommendations reviewed against 2024; 1996 reference cases are not inherited passes",
+   "docs/TERRAIN.md records terrain preparation conventions"
+  ],
+  "receiver_kinds": [
+   "point",
+   "area"
+  ],
+  "source_kinds": [
+   "point",
+   "line",
+   "area"
+  ],
+  "verified_conformity": false
+ },
+ "source": "engine-iso 0.1.4 (iso_rust) capabilities as served by acalc-engine 0.1.4, without its transport section"
+}

@@ -9,7 +9,6 @@ All callbacks run on the owning Qt thread. Aborted requests have no callback.
 import hashlib
 from copy import deepcopy
 import json
-import math
 import os
 from urllib.parse import urljoin, urlsplit
 
@@ -17,70 +16,9 @@ from qgis.PyQt.QtCore import QObject, QTimer, QUrl
 from qgis.PyQt.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from .schema import ModelError
-
-
-ERROR_BODY_LIMIT = 1024 * 1024
-
-
-class ApiError(ModelError):
-    def __init__(self, message, *, status=None, code=None, transient=False):
-        super().__init__(message)
-        self.status = status
-        self.code = code
-        self.transient = transient
-
-
-def _finite_float(value):
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError("nonfinite number")
-    return number
-
-
-def _invalid_constant(value):
-    raise ValueError("nonfinite number " + value)
-
-
-def validate_capabilities(value):
-    """Validate discovery structure, without claiming acoustic compatibility."""
-    if not isinstance(value, dict):
-        raise ModelError("The engine capabilities response must be a JSON object.")
-    version = value.get("api_version")
-    if not isinstance(version, str) or version.split(".")[0] != "1":
-        raise ModelError("This plugin requires calculation protocol version 1.")
-    implementation = value.get("implementation")
-    if not isinstance(implementation, dict) or any(
-            not isinstance(implementation.get(key), str) or not implementation[key].strip()
-            for key in ("name", "version")):
-        raise ModelError("The engine capabilities response is missing its implementation name or version.")
-    for key in ("method", "atmospheric_absorption"):
-        if not isinstance(value.get(key), str) or not value[key].strip():
-            raise ModelError("The engine capabilities response is missing " + key + ".")
-    return value
-
-
-def diagnostic_text(value):
-    if not isinstance(value, dict) or not isinstance(value.get("message"), str):
-        return None
-    message = value["message"]
-    if isinstance(value.get("field"), str) and value["field"]:
-        message = value["field"] + ": " + message
-    if isinstance(value.get("code"), str) and value["code"]:
-        message += " [" + value["code"] + "]"
-    return message
-
-
-def _origin(url):
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ModelError("An engine address must be an http:// or https:// URL with a host.")
-    if parts.username is not None or parts.password is not None or parts.fragment:
-        raise ModelError("Engine addresses cannot contain credentials or fragments.")
-    try:
-        port = parts.port or (443 if parts.scheme == "https" else 80)
-    except ValueError as error:
-        raise ModelError("The engine address has an invalid port.") from error
-    return parts.scheme, parts.hostname.lower(), port
+from .api_protocol import (  # noqa: F401 - re-exported for existing importers
+    ERROR_BODY_LIMIT, ApiError, _finite_float, _invalid_constant, _origin, diagnostic_text, http_error, redact,
+    resolve_link, validate_capabilities)
 
 
 class ApiClient(QObject):
@@ -132,45 +70,14 @@ class ApiClient(QObject):
             request.setRawHeader(b"Authorization", b"Bearer " + self._client_key.encode("ascii"))
 
     def _redact(self, value):
-        """Remove reflected credentials before diagnostics or JSON can be saved.
-
-        Walk decoded responses in place to avoid copying large result documents.
-        The credential itself lives only in this client and QgsAuthManager.
-        """
-        if not self._client_key:
-            return value
-        if isinstance(value, str):
-            return value.replace(self._client_key, "[redacted]")
-        if isinstance(value, dict):
-            for key in list(value):
-                clean_key = self._redact(key)
-                item = self._redact(value[key])
-                if clean_key != key:
-                    del value[key]
-                value[clean_key] = item
-        elif isinstance(value, list):
-            for index, item in enumerate(value):
-                value[index] = self._redact(item)
-        return value
+        """Remove reflected credentials before diagnostics or JSON can be saved."""
+        return redact(value, self._client_key)
 
     def _http_error(self, status, diagnostic=None):
-        if status == 401:
-            return ApiError("HTTP 401: The calculation server did not accept the client key. "
-                            "Check the key in the Remote connection settings.",
-                            status=401, code="unauthorized")
-        diagnostic = self._redact(diagnostic)
-        return ApiError(f"HTTP {status}: " + (diagnostic_text(diagnostic) or "The service rejected the request."),
-                        status=status, code=diagnostic.get("code") if isinstance(diagnostic, dict) else None,
-                        transient=status in (429, 502, 503, 504))
+        return http_error(status, self._redact(diagnostic))
 
     def resolve_url(self, url):
-        if not isinstance(url, str) or not url.strip():
-            raise ModelError("The calculation engine returned a missing or invalid link.")
-        absolute = urljoin(self.base_url + "/", url) if self.base_url else url
-        origin = _origin(absolute)
-        if self.base_url and origin != _origin(self.base_url):
-            raise ModelError("The calculation engine returned a link to a different server. Refresh its capabilities and address.")
-        return absolute
+        return resolve_link(self.base_url, url)
 
     def request(self, method, url, json_data, callback, timeout_ms=None,
                 max_response_bytes=128 * 1024 * 1024):

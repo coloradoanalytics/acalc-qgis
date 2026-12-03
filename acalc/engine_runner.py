@@ -3,7 +3,6 @@
 """Asynchronous calculation engine lifecycle and frontend result persistence."""
 
 from copy import deepcopy
-import math
 import shutil
 import sqlite3
 import tempfile
@@ -11,57 +10,9 @@ import tempfile
 from qgis.PyQt.QtCore import QCoreApplication, QObject, QTimer, pyqtSignal
 
 from .api_client import ApiClient, diagnostic_text, validate_capabilities
+from .api_protocol import check_job_transition, validate_job  # noqa: F401
 from .schema import ModelError
-from .run_info import validate_path_counts, validate_work_progress
 from .api_diagnostics import named_diagnostic
-
-
-def _number(value):
-    try:
-        return type(value) in (int, float) and math.isfinite(value)
-    except OverflowError:
-        return False
-
-
-def validate_job(value, expected_id=None):
-    """Validate lifecycle/progress, keeping service IDs opaque."""
-    if not isinstance(value, dict) or not isinstance(value.get("id"), str) or not value["id"]:
-        raise ModelError("The engine returned a calculation snapshot without an ID.")
-    if expected_id is not None and value["id"] != expected_id:
-        raise ModelError("The engine returned a different calculation ID while polling.")
-    state = value.get("state")
-    if state not in ("queued", "running", "completed", "failed", "cancelled"):
-        raise ModelError("The engine returned an unknown calculation state.")
-    progress = value.get("progress")
-    if not isinstance(progress, dict):
-        raise ModelError("The engine calculation snapshot has no progress object.")
-    total, done, percent = (progress.get(key) for key in
-                            ("total_task_points", "completed_task_points", "percent"))
-    if (not all(_number(number) for number in (total, done, percent)) or total <= 0
-            or not 0 <= done <= total or not 0 <= percent <= 100
-            or not isinstance(progress.get("phase"), str)
-            or not math.isclose(percent, 100 * done / total, rel_tol=1e-7, abs_tol=1e-7)):
-        raise ModelError("The engine returned invalid calculation progress.")
-    if (state == "completed" and (done != total or percent != 100)
-            or state != "completed" and percent == 100):
-        raise ModelError("The engine returned completion progress inconsistent with its calculation state.")
-    summary = progress.get("model_summary")
-    validate_path_counts(progress.get("path_counts"))
-    validate_work_progress(progress.get("work"))
-    if summary is not None and (not isinstance(summary, dict) or any(
-            type(summary.get(key)) is not int or summary[key] < 0
-            for key in ("source_count", "receiver_count"))):
-        raise ModelError("The engine returned invalid source or receiver counts.")
-    links = value.get("links")
-    if not isinstance(links, dict) or any(not isinstance(links.get(key), str) or not links[key]
-                                          for key in ("status", "results")):
-        raise ModelError("The engine calculation snapshot is missing status or result links.")
-    if state in ("failed", "cancelled") and diagnostic_text(value.get("error")) is None:
-        raise ModelError("The engine terminal snapshot is missing its diagnostic.")
-    sequence = value.get("sequence")
-    if type(sequence) is not int or sequence < 0:
-        raise ModelError("The engine calculation snapshot has an invalid sequence.")
-    return value
 
 
 class EngineRunner(QObject):
@@ -260,22 +211,7 @@ class EngineRunner(QObject):
 
     def _accept_job(self, value):
         previous = self._job
-        job = validate_job(value, previous["id"] if previous else None)
-        if previous and previous["state"] == "running" and job["state"] == "queued":
-            raise ModelError("The engine calculation state moved backwards from running to queued.")
-        if (previous and job["sequence"] == previous["sequence"]
-                and (job["state"] != previous["state"] or job["progress"] != previous["progress"])):
-            raise ModelError("The engine changed calculation progress without advancing its sequence.")
-        if previous and (job["sequence"] < previous["sequence"]
-                         or job["progress"]["completed_task_points"] < previous["progress"]["completed_task_points"]
-                         or job["progress"]["total_task_points"] != previous["progress"]["total_task_points"]):
-            raise ModelError("The engine returned decreasing progress or changed the calculation total.")
-        # Resolve both links before using either; opaque IDs never become paths.
-        old_counts = previous["progress"].get("path_counts") if previous else None
-        counts = job["progress"].get("path_counts")
-        if old_counts is not None and (counts is None or any(
-                counts[key] < old_counts[key] for key in ("checked", "pruned"))):
-            raise ModelError("The engine returned decreasing calculation counts.")
+        job = check_job_transition(previous, value)
         job = deepcopy(job)
         for key in ("status", "results"):
             job["links"][key] = self._client.resolve_url(job["links"][key])

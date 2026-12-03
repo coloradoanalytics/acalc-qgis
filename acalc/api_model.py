@@ -309,6 +309,7 @@ def prepare_calculation(store, variant_id, capabilities, *, relationships=False)
                 horizontal_to_m=scale, receiver_layers=receiver_layers, area_receivers=area_snapshots,
                 capabilities=deepcopy(capabilities), started_at=now(),
                 model_revision=model_revision, revision_tables=revision_tables, relationship_inputs=fit_inputs,
+                request_sha256=hashlib.sha256(json.dumps(request, allow_nan=False, separators=(",", ":")).encode()).hexdigest(),
                 input_sha256=hashlib.sha256(_json(dict(request=request, provenance=provenance)).encode()).hexdigest())
 
 

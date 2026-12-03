@@ -5,54 +5,17 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
-from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 from qgis.PyQt.QtCore import QSettings
 from qgis.core import QgsApplication, QgsAuthMethodConfig
 
 from .schema import ModelError
+from .api_protocol import (  # noqa: F401 - re-exported for existing importers
+    FREQUENCIES, LOCAL_BASE_URL, capabilities_problem, connection_mode, health_problem, normalize_base_url,
+    validate_client_key)
 
 SETTINGS_KEY = "acalc/api_connections_v1"
-LOCAL_BASE_URL = "http://127.0.0.1:8343"
-FREQUENCIES = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
-
-
-def normalize_base_url(value):
-    value = str(value).strip()
-    try:
-        parsed = urlsplit(value)
-        port = parsed.port
-    except ValueError as error:
-        raise ModelError("Enter a valid engine URL, including http:// or https://.") from error
-    if (parsed.scheme not in ("http", "https") or not parsed.hostname
-            or parsed.username is not None or parsed.password is not None
-            or parsed.query or parsed.fragment or any(c.isspace() for c in value)):
-        raise ModelError("Use an HTTP or HTTPS engine URL without credentials, a query, or a fragment.")
-    if port is not None and not 1 <= port <= 65535:
-        raise ModelError("The engine port must be between 1 and 65535.")
-    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
-
-
-def connection_mode(connection):
-    return connection.get("mode", "local" if connection.get("base_url") == LOCAL_BASE_URL else "remote")
-
-
-def health_problem(data, connection):
-    if not isinstance(data, dict) or data.get("status") != "ok":
-        return "The calculation server is not ready."
-    if data.get("role") == "node":
-        return "This URL points to a coordinator's internal node. Enter the coordinator's URL instead."
-    if connection_mode(connection) == "local" and data.get("key_required") is True:
-        return ("The local engine was configured with a client key. Choose Remote with "
-                + LOCAL_BASE_URL + " and enter the client key.")
-    return ""
-
-
-def validate_client_key(key):
-    if not isinstance(key, str) or not key or any(not 33 <= ord(c) <= 126 for c in key):
-        raise ModelError("Enter a client key without spaces or control characters.")
-    return key
 
 
 class QgisCredentialStore:
@@ -110,33 +73,6 @@ def connection_client_key(connection):
 
 def utc_timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def capabilities_problem(value):
-    """Return the reason this frontend cannot use a discovered engine profile."""
-    if not isinstance(value, dict):
-        return "Fetch capabilities to discover an engine."
-    version = value.get("api_version")
-    if not isinstance(version, str) or version.split(".")[0] != "1":
-        return "This frontend requires calculation protocol version 1."
-    implementation = value.get("implementation")
-    if not isinstance(implementation, dict) or not all(
-            isinstance(implementation.get(key), str) and implementation[key].strip()
-            for key in ("name", "version")):
-        return "Capabilities must identify the engine implementation and version."
-    if value.get("method") != "ISO 9613-2:2024":
-        return "This frontend does not yet support the advertised calculation method."
-    if value.get("atmospheric_absorption") != "ISO 9613-1:1993":
-        return "This frontend requires ISO 9613-1:1993 atmospheric absorption."
-    if value.get("frequencies_hz") != FREQUENCIES:
-        return "The engine must support the eight 63–8,000 Hz octave bands."
-    if (type(value.get("max_reflect_order")) is not int
-            or value["max_reflect_order"] < 0):
-        return "Capabilities must specify the supported reflection order."
-    if not all(isinstance(value.get(key), list) and all(isinstance(x, str) for x in value[key])
-               for key in ("source_kinds", "receiver_kinds")):
-        return "Capabilities must specify source and receiver kinds."
-    return ""
 
 
 def engine_identity(connection):
