@@ -30,6 +30,4 @@ __pycache__/
 /scratch/
 *.gpkg-journal
 
-.team/
-
 .codex/
