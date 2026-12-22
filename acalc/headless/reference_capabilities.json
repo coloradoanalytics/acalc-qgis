@@ -308,7 +308,7 @@
     "restrictions": [
      "Dense vegetation applicability is an input declaration",
      "5km arc; no relevant vertical ray, chord >=10km or XY-turnback arc; clear vertical-wall bounces preserve one unfolded arc",
-     "Overlapping volumes united; 10–20m short row, >20m per-metre row capped at200m; below10m no table loss"
+     "Overlapping volumes united; 10\u201320m short row, >20m per-metre row capped at200m; below10m no table loss"
     ],
     "revision": "iso-rust-foliage-arc5000-v1",
     "verification_status": "partially_verified"
@@ -369,9 +369,9 @@
    "nonoverlapping_schema11"
   ],
   "implementation": {
-   "build_revision": "sha256:ee863c5ccebee8aee39881063c9c35d1441711c9d23c83f38d1efcd66dc4a96e",
+   "build_revision": "sha256:d0eaa5c5522987f590bda7826adfe1c7eded8d3cef6a4d1652843bd9dc57ddfc",
    "name": "iso_rust",
-   "version": "0.1.5"
+   "version": "0.2.0"
   },
   "limitations": [
    "No declaration of ISO 17534 conformity. Published complete ISO/TR 17534-3 scene cases have not been verified for this 2024 implementation.",
@@ -505,5 +505,5 @@
   ],
   "verified_conformity": false
  },
- "source": "engine-iso 0.1.5 development build with path sources (iso_rust), without a transport section"
+ "source": "engine-iso 0.2.0 (iso_rust), without a transport section"
 }

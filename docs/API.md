@@ -1051,29 +1051,28 @@ Resolved values are echoed in the result.
 
 With a `pruning_strategy`, the engine chooses cutoffs from accumulated weighted
 receiver levels and the number of sources. In both implementations described
-below, direct paths are unpruned by cutoffs; engine-iso development commits
-from 46b5894, as corrected by c0c1cbd (not released), additionally rank and may
+below, direct paths are unpruned by cutoffs; engine-iso 0.1.5 and later
+additionally rank and may
 omit low-bound direct paths, as described after this paragraph. After all direct work completes, a reflection
 task takes its cutoffs from the contributions completed when it starts. The
 margin is 10 log10(source count) + 15 dB for dBA or + 20 dB for dBC in
-released engine-iso 0.1.4. P1 step 1 development uses a margin of
+engine-iso 0.1.4. Engine-iso 0.1.5 and later use a margin of
 10 log10(source count) + 20 dB for dBA or + 25 dB for dBC. Subtract the band
 weighting to convert a weighted threshold to a per-band cutoff.
 
-The released engine-iso 0.1.4 uses the quietest receiver with positive accumulated
-weighted energy as a shared reference. P1 step 1 development changes that
-reference to each receiver's own accumulated weighted level. Under P1, a
+Engine-iso 0.1.4 uses the quietest receiver with positive accumulated
+weighted energy as a shared reference. Engine-iso 0.1.5 and later change that
+reference to each receiver's own accumulated weighted level. Under this rule, a
 receiver with no accumulated energy has no cutoff. Shared reflection-prefix
 decisions use the lowest threshold of the task's receiver block, with no prefix
-cutoff if any receiver in that block has no threshold. These development
-semantics do not describe the released 0.1.4 engine. No advertised capability flag currently distinguishes
+cutoff if any receiver in that block has no threshold. No advertised capability flag currently distinguishes
 the two rules; retain the captured engine build identity and consult
 `diagnostics.pruning.rule` when interpreting a saved result.
 
 `diagnostics.pruning.stages` reports `tasks_without_cutoff` and
 `weighted_cutoff_db` per reflection order. The latter is a lowest/highest range
 (null if none): the earlier rule reports thresholds derived from the shared
-quietest-receiver reference; P1 step 1 reports the range of receiver thresholds
+quietest-receiver reference; the current rule reports the range of receiver thresholds
 applied across the tasks. It is a diagnostic range, not an error bound.
 
 No reflection order waits for the previous one; cutoffs can rise as tasks
@@ -1083,8 +1082,7 @@ strategy. The margins are empirical and provide no certified total-error
 bound; individual octave bands, especially quiet ones, can lose more accuracy.
 Switch pruning off for accuracy-sensitive octave-band or source-transfer work.
 
-Engine-iso development commits from 46b5894, as corrected by c0c1cbd (not in
-released 0.1.4), rank direct paths at each receiver by a conservative upper
+Engine-iso 0.1.5 and later rank direct paths at each receiver by a conservative upper
 bound. Sources within c dB of the largest bound (c = 20 dB for dBA, 25 dB for
 dBC) are evaluated first; lower-bound sources are omitted only while, in every
 octave band, their bounds sum to at most 10^(−c/10) of the energy those leaders

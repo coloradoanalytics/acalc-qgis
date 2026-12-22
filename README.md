@@ -1,6 +1,6 @@
 # Acalc for QGIS
 
-**[Releases and downloads](releases/README.md)** · [QGIS plugin 0.9.0 ZIP](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.9.0/acalc-qgis-0.9.0.zip) · [Complete setup](#install-and-run-acalc)
+**[Releases and downloads](releases/README.md)** · [QGIS plugin 0.10.0 ZIP](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.10.0/acalc-qgis-0.10.0.zip) · [Complete setup](#install-and-run-acalc)
 
 Acalc is a QGIS plugin for authoring outdoor acoustical models and calculating
 receiver sound levels through a separately running HTTP calculation engine.
@@ -12,7 +12,7 @@ models. QGIS supplies map navigation, digitizing, snapping and undo; Acalc suppl
 the model vocabulary, coordinate and property editors, variants, spectra and
 result layers.
 
-> **Status: beta (0.9.0).** The plugin is marked experimental in QGIS. Model
+> **Status: beta (0.10.0).** The plugin is marked experimental in QGIS. Model
 > formats and the calculation API may still change between releases, and
 > calculation results are not certified for regulatory use.
 
@@ -29,10 +29,10 @@ The plugin needs no additional Python packages. Model editing works offline;
 the precompiled calculation programs below are for Linux and Windows x86-64
 (Intel/AMD 64-bit computers).
 
-1. Download **[acalc-qgis-0.9.0.zip](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.9.0/acalc-qgis-0.9.0.zip)**. Keep this file zipped.
+1. Download **[acalc-qgis-0.10.0.zip](https://github.com/coloradoanalytics/acalc-qgis/raw/refs/heads/main/releases/0.10.0/acalc-qgis-0.10.0.zip)**. Keep this file zipped.
    Use this installer link, rather than GitHub's **Code → Download ZIP** source archive.
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**,
-   select `acalc-qgis-0.9.0.zip`, and click **Install Plugin**.
+   select `acalc-qgis-0.10.0.zip`, and click **Install Plugin**.
 3. Enable **Acalc** under **Installed**, then open **Plugins → Acalc → Acalc**
    or click the Acalc toolbar icon.
 
@@ -45,8 +45,8 @@ Download **both archives in the row for your computer**. The [service releases](
 
 | Computer | Acalc Engine service | ISO calculation engine |
 | --- | --- | --- |
-| Linux x86-64 | [acalc-engine-0.1.4-linux-x86_64.tar.gz](https://github.com/coloradoanalytics/acalc-engine/raw/refs/heads/main/releases/0.1.4/acalc-engine-0.1.4-linux-x86_64.tar.gz) | [engine-iso-0.1.4-linux-x86_64.tar.gz](https://github.com/coloradoanalytics/engine-iso/raw/refs/heads/main/releases/0.1.4/engine-iso-0.1.4-linux-x86_64.tar.gz) |
-| Windows x86-64 | [acalc-engine-0.1.4-windows-x86_64.zip](https://github.com/coloradoanalytics/acalc-engine/raw/refs/heads/main/releases/0.1.4/acalc-engine-0.1.4-windows-x86_64.zip) | [engine-iso-0.1.4-windows-x86_64.zip](https://github.com/coloradoanalytics/engine-iso/raw/refs/heads/main/releases/0.1.4/engine-iso-0.1.4-windows-x86_64.zip) |
+| Linux x86-64 | [acalc-engine-0.1.4-linux-x86_64.tar.gz](https://github.com/coloradoanalytics/acalc-engine/raw/refs/heads/main/releases/0.1.4/acalc-engine-0.1.4-linux-x86_64.tar.gz) | [engine-iso-0.2.0-linux-x86_64.tar.gz](https://github.com/coloradoanalytics/engine-iso/raw/refs/heads/main/releases/0.2.0/engine-iso-0.2.0-linux-x86_64.tar.gz) |
+| Windows x86-64 | [acalc-engine-0.1.4-windows-x86_64.zip](https://github.com/coloradoanalytics/acalc-engine/raw/refs/heads/main/releases/0.1.4/acalc-engine-0.1.4-windows-x86_64.zip) | [engine-iso-0.2.0-windows-x86_64.zip](https://github.com/coloradoanalytics/engine-iso/raw/refs/heads/main/releases/0.2.0/engine-iso-0.2.0-windows-x86_64.zip) |
 
 1. Extract the **acalc-engine service archive** into a writable location. Open
    the extracted service folder containing `acalc-engine` (or `acalc-engine.exe`)
@@ -58,10 +58,10 @@ Download **both archives in the row for your computer**. The [service releases](
    | Linux | Windows |
    | --- | --- |
    | `acalc-engine` | `acalc-engine.exe` |
-   | `engines/engine-iso-0.1.4-linux-x86_64/engine-iso-0.1.4` | `engines/engine-iso-0.1.4-windows-x86_64/engine-iso-0.1.4.exe` |
+   | `engines/engine-iso-0.2.0-linux-x86_64/engine-iso-0.2.0` | `engines/engine-iso-0.2.0-windows-x86_64/engine-iso-0.2.0.exe` |
 
 3. On Windows, open `acalc-engine.exe`. On Linux, open a terminal in that folder
-   and run `chmod +x acalc-engine engines/engine-iso-0.1.4-linux-x86_64/engine-iso-0.1.4`,
+   and run `chmod +x acalc-engine engines/engine-iso-0.2.0-linux-x86_64/engine-iso-0.2.0`,
    then `./acalc-engine`.
    Keep the console open while using Acalc; press **Ctrl+C** to stop it.
    Startup discovers engines in the extracted subfolders automatically. Launching
@@ -189,7 +189,7 @@ Different input for an existing version is rejected. Normally bump the metadata
 version to add a release; to intentionally correct that version during review,
 use `python3 scripts/package_plugin.py --replace`. This explicit operation only
 replaces that version’s four known files; the script never deletes other versions.
-Versions must be raw package versions such as `0.9.0`, without a `v` prefix or
+Versions must be raw package versions such as `0.10.0`, without a `v` prefix or
 path components. Provenance works without Git history: `inputs_sha256` maps
 archive paths to file SHA-256 hashes. `source.tree_sha256` hashes that map encoded
 as UTF-8 JSON with sorted keys and separators `(',', ':')`

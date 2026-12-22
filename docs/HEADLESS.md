@@ -100,8 +100,7 @@ The model is upgraded under its own name. The output's `model_upgrade` object gi
 `validate` runs the same request builder as a real submission and never opens
 a connection. It needs to know what the engine supports:
 
-- by default it uses a bundled copy of the capabilities of an engine-iso 0.1.5
-  development build with path sources, and
+- by default it uses a bundled copy of the capabilities of engine-iso 0.2.0, and
   says so in `capabilities_source`;
 - `--capabilities FILE` uses a file saved by `engines --save-capabilities`,
   which is the accurate choice for a different engine version.
