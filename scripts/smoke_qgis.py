@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 from acalc import classFactory
 from acalc.dialogs import FeatureDialog
+from acalc.storage import ModelStore
 
 plugin = None
 
@@ -137,9 +138,10 @@ def start():
     try:
         plugin = classFactory(iface)
         plugin.initGui()
-        # Work on a copy: opening migrates the schema-1 fixture in place.
+        # Work on a copy: the schema-1 fixture is upgraded here, without the prompt.
         model = OUTPUT / "example-site.gpkg"
         shutil.copy2(ROOT / "tests/fixtures/example-site.gpkg", model)
+        ModelStore.open(model)
         plugin.open_project(model)
         iface.mainWindow().resize(1440, 980)
         plugin.show_dock(True)

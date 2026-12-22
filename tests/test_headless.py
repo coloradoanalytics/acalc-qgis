@@ -22,6 +22,7 @@ from unittest.mock import patch
 from acalc.headless import cli
 from acalc.storage import ModelStore
 from tests.test_api_runner import FakeCalculationAPI
+from tests.test_model_upgrade import set_schema
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "iso17543-3" / "T01.gpkg"
@@ -75,6 +76,7 @@ class HeadlessCase(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.model = Path(self.directory.name) / "model.gpkg"
         shutil.copy(EXAMPLE, self.model)
+        ModelStore.open(self.model)  # The example may have an older schema.
 
     def job_files(self):
         return sorted(Path(self.directory.name).glob("*.job-*.json"))
@@ -85,6 +87,7 @@ class ImportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             model = Path(directory) / "model.gpkg"
             shutil.copy(EXAMPLE, model)
+            ModelStore.open(model)
             script = BLOCK_QGIS + """
 import json
 import acalc.api_protocol, acalc.api_model, acalc.storage, acalc.area_results
@@ -100,10 +103,15 @@ print(json.dumps({"code": code, "loaded": loaded}), file=sys.stderr)
             self.assertTrue(json.loads(completed.stdout)["valid"])
 
     def test_module_entry_point_prints_one_json_document(self):
-        completed = subprocess.run([sys.executable, "-m", "acalc.headless", "info", str(EXAMPLE)], cwd=ROOT,
-                                   capture_output=True, text=True, timeout=120)
-        self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(json.loads(completed.stdout)["model"]["name"], "T01 · Reflecting ground")
+        # Opening a model may upgrade it, so never open the committed example.
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model.gpkg"
+            shutil.copy(EXAMPLE, model)
+            ModelStore.open(model)
+            completed = subprocess.run([sys.executable, "-m", "acalc.headless", "info", str(model)], cwd=ROOT,
+                                       capture_output=True, text=True, timeout=120)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(json.loads(completed.stdout)["model"]["name"], "T01 · Reflecting ground")
 
 
 class OfflineTests(HeadlessCase):
@@ -115,6 +123,25 @@ class OfflineTests(HeadlessCase):
         self.assertTrue(all(type(layer["object_count"]) is int for layer in output["layers"]))
         self.assertIsNone(output["calculation"]["settings"]["pruning_strategy"])
         self.assertEqual(output["runs"], [])
+
+    def test_an_older_model_is_upgraded_only_on_request(self):
+        older = Path(self.directory.name) / "older.gpkg"
+        original = older.with_name("older.schema-15.gpkg")
+        shutil.copy(self.model, older)
+        set_schema(older, 15)
+        before = older.read_bytes()
+        for command in ("info", "validate", "results"):
+            code, output, _ = run_cli(command, older)
+            self.assertEqual((code, output["error"]["type"]), (3, "ModelError"))
+            self.assertIn("--upgrade", output["error"]["message"])
+        self.assertEqual(older.read_bytes(), before)
+        self.assertFalse(original.exists())
+        # The upgrade is reported even when the command itself then fails.
+        code, output, _ = run_cli("validate", older, "--upgrade", "--variant", "missing")
+        self.assertEqual((code, output["model_upgrade"]), (3, dict(schema_version=16, original_model=str(original))))
+        code, output, _ = run_cli("info", older, "--upgrade")
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("model_upgrade", output)
 
     def test_validate_is_a_dry_run_without_network(self):
         with patch("urllib.request.OpenerDirector.open", side_effect=AssertionError("network used")), \
@@ -176,6 +203,61 @@ class OfflineTests(HeadlessCase):
 
 
 class FakeEngineTests(HeadlessCase):
+    def submit_older_model(self, api):
+        set_schema(self.model, 15)
+        validate = ModelStore.validate_definition
+        with patch("acalc.storage.SCHEMA_VERSION", 15), patch("acalc.api_model.SCHEMA_VERSION", 15), \
+                patch.object(ModelStore, "validate_definition", staticmethod(
+                    lambda value, ids, version=15, terrain=None: validate(value, ids, version, terrain))):
+            code, submitted, _ = run_cli("submit", self.model, env={"ACALC_ENGINE_URL": api.url})
+        self.assertEqual(code, 0, submitted)
+        return submitted
+
+    def test_fetch_after_upgrade_verifies_request_and_keeps_submission_identity(self):
+        with named_engines(FakeCalculationAPI()) as api:
+            submitted = self.submit_older_model(api)
+            job = Path(submitted["job_file"])
+            original = cli.read_job_file(job)["snapshot"]
+            code, output, _ = run_cli("fetch", job)
+            self.assertEqual(code, 3, output)
+            self.assertIn("--upgrade", output["error"]["message"])
+            self.assertTrue(job.exists())
+            self.assertEqual(run_cli("info", self.model, "--upgrade")[0], 0)
+            # An identical request alone cannot authorize a different project
+            # or variant. Keep the actual pending job unchanged for the retry.
+            store = ModelStore.open(self.model)
+            for section, key in (("snapshot", "project_id"), ("identity", "variant_id"),
+                                 ("backend", "request_sha256")):
+                mismatched = cli.read_job_file(job)
+                mismatched[section][key] = "different"
+                with self.subTest(key=key), self.assertRaisesRegex(cli.ModelError, "differs from the submitted"):
+                    cli.completed_snapshot(store, mismatched)
+            code, fetched, _ = run_cli("fetch", job)
+            self.assertEqual(code, 0, fetched)
+            self.assertFalse(job.exists())
+            self.assertEqual(sum(method == "POST" for method, _, _ in api.requests), 1)
+        run, = ModelStore.open(self.model).calculation_runs()
+        self.assertFalse(run["stale"])
+        saved = run["metadata"]["api_snapshot"]
+        self.assertEqual(saved["started_at"], original["started_at"])
+        self.assertEqual(saved["submitted_identity"]["model_revision"], submitted["model_revision"])
+        self.assertEqual(fetched["request_sha256"], submitted["request_sha256"])
+        self.assertEqual(fetched["model_revision"], saved["model_revision"])
+        self.assertNotEqual(fetched["model_revision"], submitted["model_revision"])
+
+    def test_wait_after_upgrade_rejects_changed_inputs_and_keeps_saved_run(self):
+        with named_engines(FakeCalculationAPI()) as api:
+            submitted = self.submit_older_model(api)
+            store = ModelStore.open(self.model)
+            store.save_calculation(dict(store.calculation()["settings"], temperature_c=17.5))
+            code, previous, _ = run_cli("run", self.model, env={"ACALC_ENGINE_URL": api.url})
+            self.assertEqual(code, 0, previous)
+            code, output, _ = run_cli("wait", submitted["job_file"])
+            self.assertEqual(code, 3, output)
+            self.assertIn("differs from the submitted", output["error"]["message"])
+            self.assertTrue(Path(submitted["job_file"]).exists())
+            self.assertEqual(store.calculation_runs()[0]["run_id"], previous["run"]["run_id"])
+
     def test_run_follows_engine_links_and_records_identity(self):
         with named_engines(FakeCalculationAPI()) as api:
             code, output, _ = run_cli("run", self.model, env={"ACALC_ENGINE_URL": api.url})

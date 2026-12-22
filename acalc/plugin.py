@@ -16,7 +16,7 @@ from .digitizing import ModelDigitizer
 from .dock import ModelDock
 from .layers import configure_layer, ground_absorption_overlap_errors, initialize_added_object_fields, load_layer, synchronize_measurement_broadband, validate_layer
 from .map_actions import FeaturePropertiesActions
-from .schema import LAYER_TYPES, SOURCE_TYPES, new_id
+from .schema import LAYER_TYPES, SCHEMA_VERSION, SOURCE_TYPES, UpgradeRequired, new_id
 from .storage import ModelError, ModelStore
 from .spectra_ui import SpectrumDialog
 from .directivity_ui import DirectivityDialog
@@ -194,7 +194,7 @@ class AcalcPlugin:
                 self.open_project(path)
 
     def import_portable_project(self, path):
-        from .portable_project import import_model, models, read
+        from .portable_project import import_model, model_schema, models, read
         available = models(read(path))
         if not available:
             raise ModelError("This portable project has no QGIS native model.")
@@ -205,6 +205,11 @@ class AcalcPlugin:
             if not accepted:
                 return False
             selected = available[labels.index(label)]
+        version = model_schema(selected)
+        upgrade = version < SCHEMA_VERSION
+        if upgrade and not self.confirm_upgrade(selected.get("name", "Model"), version,
+                                                f"The project file stays unchanged. The original model and its rasters are saved under “model.schema-{version}/” in the new working folder."):
+            return False
         parent = QFileDialog.getExistingDirectory(self.dock, "Choose parent folder for extracted working model", str(Path(path).parent))
         if not parent:
             return False
@@ -215,8 +220,27 @@ class AcalcPlugin:
             raise ModelError("Choose a single new folder name.")
         if not self.prepare_close():
             return False
-        store = import_model(path, Path(parent) / name, selected["id"])
+        store = import_model(path, Path(parent) / name, selected["id"], upgrade=upgrade)
+        if store.migration_backup:
+            self.message(self.upgrade_message(store))
         return self.open_project(store.path, prepared=True)
+
+    def confirm_upgrade(self, name, version, original):
+        """Ask before changing an older model; declining leaves it unopened and unchanged."""
+        answer = QMessageBox.question(
+            self.dock, "Upgrade model",
+            f"“{name}” uses model schema {version}. This version of Acalc uses schema {SCHEMA_VERSION}. "
+            f"Do you want to upgrade it?\n\n{original} Older versions of Acalc cannot open the upgraded model.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes)
+        if answer == QMessageBox.StandardButton.Yes:
+            return True
+        self.message(f"“{name}” was not opened. It still uses schema {version} and was not changed.")
+        return False
+
+    @staticmethod
+    def upgrade_message(store):
+        return (f"Model upgraded to schema {store.metadata()['schema_version']} and saved. Building layers with attached sources "
+                f"are now Source Buildings. Original model: {store.migration_backup}")
 
     def export_portable_project(self):
         from .portable_project import export_model
@@ -248,7 +272,18 @@ class AcalcPlugin:
             uri = QgsProviderRegistry.instance().decodeUri("ogr", candidate.source())
             if str(Path(uri.get("path", "")).resolve()) == target_path and "infer_z" in candidate.fields().names():
                 raise ModelError(f"{candidate.name()}: save or discard layer edits and close its edit session before upgrading this model's elevation fields.")
-        store = ModelStore.open(path)
+        try:
+            store = ModelStore.open(path, upgrade=False)
+        except UpgradeRequired as older:
+            if not self.confirm_upgrade(Path(target_path).name, older.version,
+                                        f"The original file is saved as “{older.original_name}” in the same folder, and the upgraded model keeps the name “{Path(target_path).name}”."):
+                return False
+            # Settle the current model first: an upgraded model always opens.
+            if not prepared and not self.prepare_close():
+                return False
+            prepared = True
+            store = ModelStore.open(path)
+            self.message(self.upgrade_message(store))
         if self.store and self.store.path == store.path:
             self.reload_layers()
             self.message("This model is already open.")
@@ -273,10 +308,7 @@ class AcalcPlugin:
         QSettings().setValue("acalc/last_directory", str(Path(store.path).parent))
         self.dock.refresh_project()
         self.dock.show_view("project")
-        if store.migration_backup:
-            self.message(f"Model upgraded to schema {store.metadata()['schema_version']}. Building layers with attached sources are now Source Buildings. Original backup: {store.migration_backup}")
-        else:
-            self.message("Model open. Choose a view to start editing.")
+        self.message("Model open. Choose a view to start editing.")
         return True
 
     def ensure_group(self):

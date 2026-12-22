@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 from tests.test_model import APP
+from tests.test_model_upgrade import content
 from acalc.portable_project import encode, export_model, file_bytes, import_model, models, read
 
 
@@ -31,8 +32,11 @@ class HierarchyInteropTests(unittest.TestCase):
         native_id = model["payload"]["extensions"]["acalc-qgis"]["geopackage_file_id"]
         native_record = next(f for f in document["files"] if f["id"] == native_id)
         expected_native = file_bytes(native_record, FIXTURE.parent)
-        imported = import_model(FIXTURE, root / "heterogeneous-working", model["id"])
-        self.assertEqual(Path(imported.path).read_bytes(), expected_native)
+        imported = import_model(FIXTURE, root / "heterogeneous-working", model["id"], upgrade=True)
+        # Core's frozen fixture may hold an older schema; its original is then kept.
+        native = root / "expected.gpkg"
+        native.write_bytes(expected_native)
+        self.assertEqual(content(imported.migration_backup or imported.path), content(native))
         self.assertTrue(imported.receiver_results(imported.variants()[0]["variant_id"]))
         imported.update_metadata("Edited native model", "QGIS", "Updated", "Unspecified", {})
         output = root / "edited.acalc-project.json"

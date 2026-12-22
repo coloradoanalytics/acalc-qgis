@@ -82,21 +82,26 @@ The plugin ZIP does not contain the tool; use a checkout of this repository.
 | `wait JOB_FILE` | yes | yes | Wait for a submitted job and save its results. |
 | `fetch JOB_FILE` | yes | yes | Save the results of a job that has completed. |
 | `cancel JOB_FILE` | yes | no | Cancel the job at the engine. |
-| `results MODEL` | no | no | Saved receiver levels of a variant. `--contributions` adds each source's part. |
+| `results MODEL` | no | no | Saved receiver levels of a variant. `path_positions` names each path source's governing position; `--contributions` adds each source's part. |
 
 `--variant NAME_OR_ID` selects the variant; it may be omitted when the model
 has exactly one.
 
-Opening a model saved by an older plugin version upgrades its schema in place
-and leaves a backup beside it, exactly as the plugin does. Use a copy if the
-original must stay untouched.
+A model saved with an older schema is refused with exit code 3 and left unchanged
+unless you pass `--upgrade` to a command that takes a model path, such as
+`info MODEL --upgrade`. The original is saved beside it as
+`<name>.schema-<version>.gpkg`. A portable working model gets a backup folder
+containing `model.schema-<version>/model.gpkg`, the project bindings and rasters.
+The model is upgraded under its own name. The output's `model_upgrade` object gives the new
+`schema_version` and the path of the `original_model`.
 
 ### Validation without a network
 
 `validate` runs the same request builder as a real submission and never opens
 a connection. It needs to know what the engine supports:
 
-- by default it uses a bundled copy of the engine-iso 0.1.4 capabilities, and
+- by default it uses a bundled copy of the capabilities of an engine-iso 0.1.5
+  development build with path sources, and
   says so in `capabilities_source`;
 - `--capabilities FILE` uses a file saved by `engines --save-capabilities`,
   which is the accurate choice for a different engine version.
@@ -111,12 +116,15 @@ checks on submission and may still reject it.
 - `source_count`, `receiver_count`, `area_receiver_count`,
   `area_grid_cells_upper_bound` (bounding-box cells of the receiver areas),
   `max_reflect_order`, `request_bytes`;
-- `source_receiver_pairs_upper_bound` = sources × (point receivers + grid cells);
+- `path_positions_upper_bound`: the count across all paths, counting a spacing
+  step within 1e-6 m of a vertex once at that vertex;
+- `source_receiver_pairs_upper_bound` = sources × (point receivers + grid cells),
+  with each path source counted once per position;
 - `work_units` = pairs × (reflection order + 1). This is a rough ordering of
   cost, not a time estimate.
 
 A model above the engine's advertised `profile_limits` (`max_sources`,
-`max_receiver_areas`, `max_grid_candidates`) or `transport.max_request_bytes`
+`max_path_positions`, `max_receiver_areas`, `max_grid_candidates`) or `transport.max_request_bytes`
 is refused with exit code 3. A model above `--confirm-above` work units
 (default 250,000) is refused with exit code 5 unless `--confirm` is given;
 nothing is submitted in either case.
@@ -144,6 +152,12 @@ ends and its results are saved, or when it fails or is cancelled.
   and exits with code 6.
 - Results are saved only if the model's inputs are unchanged since the request
   was built. Otherwise the previous results are kept and the command fails.
+- For a pending job from schemas 13–15, run `info MODEL --upgrade` if needed,
+  then retry `wait JOB_FILE` or `fetch JOB_FILE`. The tool rebuilds the request
+  using the original engine profile and checks the project, variant and exact
+  request hash before saving. A mismatch leaves the job file and previous
+  results intact. A recovered run records the upgraded model revision and keeps
+  the submission's identifiers in `api_snapshot.submitted_identity`.
 - Saving results replaces the variant's previous run, as in the plugin.
   Receiver-area rasters go to `<model>_results/<run_id>/`.
 

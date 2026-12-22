@@ -338,6 +338,10 @@ class ResultsPage(QWidget):
             self.summary.setText("Map layers could not be refreshed. See Run details.\n" + self.summary.text())
         if not results and not measurements and self.receiver:
             self.summary.setText("No levels for this receiver in the selected variant.\n" + self.summary.text())
+        if self.receiver and self.area_view is None:
+            lines = path_position_lines(results)
+            if lines:
+                self.summary.setText(self.summary.text() + "\n" + "\n".join(lines))
         if self.area_view is not None:
             self.show_area_sample(None)
             self.area_view.set_area(store, next((r for r in results if r.get("is_area")), None))
@@ -355,7 +359,9 @@ class ResultsPage(QWidget):
             suffix = " · Measurement · Measured" if measured else " · Measurement · Calculated" if is_measurement else " · Area" if is_area else ""
             receiver = QTableWidgetItem(result["receiver_name"] + suffix)
             receiver.setData(Qt.ItemDataRole.UserRole, (result["layer_id"], result["object_id"]))
-            receiver.setToolTip("Double-click to open " + ("Measurement properties" if measured else "receiver properties and results"))
+            receiver.setToolTip("\n".join(["Double-click to open " + (
+                "Measurement properties" if measured else "receiver properties and results")] +
+                ([] if measured else path_position_lines([result]))))
             self.table.setItem(row, 0, receiver)
             numbers = [result["broadband_a_db"]] + result["octave_levels"]
             for column, value in enumerate(numbers, start=1):
@@ -408,6 +414,14 @@ class ResultsPage(QWidget):
             layer_id, object_id = item.data(Qt.ItemDataRole.UserRole)
             self.controller.run(lambda: self.controller.open_receiver_results(
                 layer_id, object_id, self.variant.currentData()))
+
+
+def path_position_lines(results):
+    """Where each path source was loudest at a point receiver."""
+    from .api_model import saved_path_positions
+    return [f"{path['name'] or 'Path source'}: loudest {path['distance_m']:,.1f} m along the path "
+            f"(X {path['x']:.2f}, Y {path['y']:.2f}), {path['a_weighted_db']:.1f} dBA"
+            for result in results for path in saved_path_positions(result.get("metadata"))]
 
 
 class ReceiverResultsPage(ResultsPage):

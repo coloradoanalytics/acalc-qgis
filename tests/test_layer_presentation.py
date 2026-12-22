@@ -163,7 +163,7 @@ class LayerPresentationTests(ModelFixture):
             self.assertIs(dock.stack.currentWidget(), dock.terrain_page if record["feature_type"] == "terrain_line" else dock.sources_page)
 
     def test_source_receiver_and_object_types_share_tabbed_pages(self):
-        kinds = ("point_source", "line_source", "area_source", "source_building",
+        kinds = ("point_source", "line_source", "path_source", "area_source", "source_building",
                  "point_receiver", "area_receiver", "measurement", "building", "barrier")
         records = {}
         for row in self.records:
@@ -182,9 +182,9 @@ class LayerPresentationTests(ModelFixture):
         self.assertTrue({"Sources", "Receivers"} <= actions)
         self.assertFalse({LAYER_TYPES[kind].title for kind in kinds} & actions)
         for page, page_kinds, heading in (
-            (dock.sources_page, kinds[:4], "Sources"),
-            (dock.receivers_page, kinds[4:7], "Receivers"),
-            (dock.objects_page, kinds[7:], "Objects"),
+            (dock.sources_page, kinds[:5], "Sources"),
+            (dock.receivers_page, kinds[5:8], "Receivers"),
+            (dock.objects_page, kinds[8:], "Objects"),
         ):
             self.assertEqual(page.tabs.count(), len(page_kinds))
             for index, kind in enumerate(page_kinds):
@@ -241,7 +241,7 @@ class LayerPresentationTests(ModelFixture):
         self.plugin.reload_layers()
         root = QgsProject.instance().layerTreeRoot()
         expected = {
-            "Sources": {"point_source", "line_source", "area_source", "source_building"},
+            "Sources": {"point_source", "line_source", "path_source", "area_source", "source_building"},
             "Receivers": {"point_receiver", "area_receiver", "measurement"},
             "Objects": {"building", "barrier", "ground_absorption", "trees"},
             "Terrain": {"terrain_point", "terrain_line"},

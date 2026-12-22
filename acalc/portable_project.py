@@ -186,8 +186,8 @@ def _binding(model):
     try:
         payload = model["payload"]
         binding = payload["extensions"][NAMESPACE]
-        if _integer(payload["model_schema_version"]) != SCHEMA_VERSION:
-            raise ModelError(f"Portable native model must use schema {SCHEMA_VERSION}.")
+        if _integer(payload["model_schema_version"]) not in range(1, SCHEMA_VERSION + 1):
+            raise ModelError(f"Unsupported portable model schema. This plugin supports schemas 1–{SCHEMA_VERSION}.")
         main = binding["geopackage_file_id"]
         files = binding["files"]
         if (not isinstance(files, dict) or not isinstance(payload["file_ids"], list)
@@ -223,7 +223,7 @@ def _companion(store):
     return Path(store.path).with_suffix(".acalc-qgis.json")
 
 
-def attach(store):
+def attach(store, native_id):
     """Restore a working-copy binding without changing the native GeoPackage."""
     companion = _companion(store)
     if not companion.exists():
@@ -237,17 +237,54 @@ def attach(store):
     if model is None:
         raise ModelError("The working model's portable project reference is missing.")
     binding = _binding(model)
+    if binding["native_model_id"] != native_id:
+        raise ModelError("The working model identity does not match its portable descriptor.")
     if _under(companion.parent, binding["files"][binding["geopackage_file_id"]]) != Path(store.path):
         raise ModelError("The portable binding points to another GeoPackage.")
     store.portable_context = dict(project_file=str(project_path), model_id=model["id"])
+    store.portable_files = tuple(binding["files"].values())
     store.portable_rasters = {}
     for ident, raster in binding.get("elevation_rasters", {}).items():
         path = _under(companion.parent, binding["files"][raster["file_id"]])
         store.portable_rasters[ident] = dict(stored_path=raster["stored_path"], path=str(path))
 
 
-def import_model(project_path, destination, model_id):
-    """Publish an entire validated working folder, never overwrite user files."""
+def copy_working_files(store, folder, version):
+    """Keep the old plugin's model.gpkg binding and relative raster paths intact.
+
+    Missing rasters did not stop the old plugin, so they do not stop an upgrade.
+    """
+    root = Path(store.path).parent
+    project = Path(store.portable_context["project_file"])
+    files = {_companion(store).name: _companion(store),
+             project.relative_to(root).as_posix(): project}
+    for name in store.portable_files:
+        if name != "model.gpkg" and not name.startswith("model_results/"):
+            files[name] = _under(root, name)
+    # Calculating again can replace the result files listed at import time.
+    if version >= 3:
+        files.update(_result_files(store, as_found=True))
+    for name, source in files.items():
+        if not source.is_file():
+            continue
+        target = _under(folder, name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with source.open("rb") as reader, target.open("xb") as writer:
+            shutil.copyfileobj(reader, writer)
+
+
+def model_schema(model):
+    """The native schema version a portable model declares."""
+    _binding(model)
+    return _integer(model["payload"]["model_schema_version"])
+
+
+def import_model(project_path, destination, model_id, upgrade=False):
+    """Publish an entire validated working folder, never overwrite user files.
+
+    A model with an older schema raises UpgradeRequired unless `upgrade` is set.
+    Its original is then kept in the working folder; the project file is untouched.
+    """
     from .storage import ModelStore
     project_path, destination = Path(project_path).resolve(), Path(destination).resolve()
     if destination.exists():
@@ -282,13 +319,15 @@ def import_model(project_path, destination, model_id):
         (temporary / "project.acalc-project.json").write_bytes(encode(document))
         (temporary / "model.acalc-qgis.json").write_bytes(encode(dict(
             project_file="project.acalc-project.json", model_id=model_id)))
-        store = ModelStore.open(temporary / "model.gpkg")
-        native = store.metadata()
-        if native["schema_version"] != SCHEMA_VERSION or native["project_id"] != binding["native_model_id"]:
+        store = ModelStore(temporary / "model.gpkg")
+        with store.connection(readonly=True) as db:
+            native = db.execute("SELECT schema_version,project_id FROM acalc_project").fetchone()
+        if native is None or tuple(native) != (model_schema(model), binding["native_model_id"]):
             raise ModelError("The native model identity/schema does not match its portable descriptor.")
-        if (temporary / "model.gpkg").read_bytes() != content[binding["geopackage_file_id"]]:
+        store = ModelStore.open(store.path, upgrade=upgrade)
+        original = store.migration_backup
+        if not original and (temporary / "model.gpkg").read_bytes() != content[binding["geopackage_file_id"]]:
             raise ModelError("Opening the portable native model unexpectedly changed its bytes.")
-        attach(store)
         # Validate bindings against actual raster identities, not just arbitrary IDs.
         with store.connection(readonly=True) as db:
             native_rasters = {r["raster_id"]: r["path"] for r in db.execute("SELECT * FROM acalc_elevation_rasters")}
@@ -305,7 +344,7 @@ def import_model(project_path, destination, model_id):
             shutil.rmtree(destination)
             raise
         store = ModelStore.open(destination / "model.gpkg")
-        attach(store)
+        store.migration_backup = original and str(destination / Path(original).relative_to(temporary))
         return store
     finally:
         if temporary.exists():
@@ -327,7 +366,6 @@ def _new_document(metadata):
 def _native_files(store):
     """Native GeoPackage plus local GDAL elevation and saved result closure."""
     from osgeo import gdal
-    from .area_results import results_directory
     assets = {"model.gpkg": Path(store.path)}
     rasters = {}
     for raster in store.elevation_rasters():
@@ -346,6 +384,15 @@ def _native_files(store):
                 raise ModelError("Raster dependencies must be beside their source raster.") from error
             assets[prefix + relative] = candidate
         rasters[raster["raster_id"]] = prefix + path.name
+    assets.update(_result_files(store))
+    return assets, rasters
+
+
+def _result_files(store, as_found=False):
+    """Saved result rasters. `as_found` takes what exists instead of requiring a complete set."""
+    from osgeo import gdal
+    from .area_results import results_directory
+    assets = {}
     result_root = results_directory(store)
     # Keep the closure of all retained result sets; never sweep unrelated files.
     with store.connection(readonly=True) as db:
@@ -354,9 +401,14 @@ def _native_files(store):
         for raster in run.get("area_rasters", []):
             path = _under(result_root, raster["path"])
             if not path.is_file():
+                if as_found:
+                    continue
                 raise ModelError("A saved calculation raster is missing; restore it before portable export.")
             source = gdal.Open(str(path))
             if source is None or source.GetDriver().ShortName == "VRT":
+                if as_found:
+                    assets["model_results/" + path.relative_to(result_root.resolve()).as_posix()] = path
+                    continue
                 raise ModelError("Saved result rasters must be self-contained before portable export.")
             native_files = source.GetFileList() or [str(path)]
             source = None
@@ -365,9 +417,11 @@ def _native_files(store):
                 try:
                     name = candidate.relative_to(result_root.resolve()).as_posix()
                 except ValueError as error:
+                    if as_found:
+                        continue
                     raise ModelError("Saved raster dependencies escape the results directory.") from error
                 assets["model_results/" + name] = candidate
-    return assets, rasters
+    return assets
 
 
 def export_model(store, destination):

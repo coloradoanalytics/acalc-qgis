@@ -165,5 +165,5 @@ class SourceBuildingUiTests(ModelFixture):
             plugin.open_feature_properties(layer.id(), feature.id())
         plugin.dock.show_view("source_building")
         self.assertIs(plugin.dock.stack.currentWidget(), plugin.dock.sources_page)
-        self.assertEqual(plugin.dock.sources_page.tabs.tabText(3), "Source Buildings")
+        self.assertEqual(plugin.dock.sources_page.tabs.tabText(4), "Source Buildings")
         self.assertEqual(plugin.dock.current_layer, layer)

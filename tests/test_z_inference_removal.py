@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from qgis.PyQt.QtWidgets import QDialog
+from qgis.PyQt.QtWidgets import QDialog, QMessageBox
 
 from acalc.dialogs import FeatureDialog
 from acalc.layers import load_layer, validate_layer
@@ -104,7 +104,7 @@ class ZInferenceRemovalTests(ModelFixture):
             with self.assertRaisesRegex(ModelError, 'Interrupted migration'):
                 ModelStore.open(self.path)
         self.assertEqual(self.store.metadata()['schema_version'], 11)
-        self.assertTrue(list(Path(self.directory.name).glob('*.schema-11-backup-*.gpkg')))
+        self.assertTrue(list(Path(self.directory.name).glob('*.schema-11*.gpkg')))
         with self.store.connection(readonly=True) as db:
             for record in self.store.layers():
                 if LAYER_TYPES[record['feature_type']].elevation:
@@ -126,7 +126,8 @@ class ZInferenceRemovalTests(ModelFixture):
         plugin.initGui()
         self.addCleanup(iface.window.close)
         self.addCleanup(plugin.unload)
-        plugin.open_project(self.path)
+        with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes):
+            plugin.open_project(self.path)
         self.assertIs(plugin.layers[record['layer_id']], layer)
         self.assertNotIn('infer_z', layer.fields().names())
 

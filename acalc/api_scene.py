@@ -6,9 +6,66 @@ Terrain construction and propagation remain the service's responsibility. Author
 indices, roof rules and attached emitters are retained without flattening a scene.
 """
 
+from bisect import bisect_left
+import math
+
 from .building_faces import _triangulate, point_mounting, read_face_sources
 from .schema import ModelError
 from .spectra import compatible_power
+
+
+class PathSamples:
+    """Index a submitted QGIS path in vertex order without expanding dense steps."""
+
+    VERTEX_TOLERANCE_M = 1e-6
+
+    def __init__(self, source):
+        self.spacing = source["spacing_m"]
+        self.points = []
+        self.distances = [0.]
+        self.indices = [0]
+        self.first_steps = []
+        for vertex in source["geometry"]["vertices"]:
+            x, y, z = vertex["ground_ref"]["position"]
+            self.points.append((x, y, z + vertex["height_m"]))
+        if len(self.points) < 2:
+            raise ModelError("A path needs at least two vertices.")
+        for a, b in zip(self.points, self.points[1:]):
+            dx, dy, dz = (v - u for u, v in zip(a, b))
+            length = math.hypot(math.hypot(dx, dy), dz)
+            start = self.distances[-1]
+            end = start + length
+            if length <= 1e-10 or not math.isfinite(end):
+                raise ModelError("Invalid path segment length.")
+            # Match engine-iso's strict comparisons on the multiplied step.
+            # A step at either vertex is already counted by that vertex.
+            low, high = start + self.VERTEX_TOLERANCE_M, end - self.VERTEX_TOLERANCE_M
+            first = stop = 0
+            if low < high:
+                if not math.isfinite(high / self.spacing):
+                    raise ModelError("Path spacing is too small. Increase the position spacing.")
+                first = math.floor(low / self.spacing)
+                if first * self.spacing <= low:
+                    first += 1
+                stop = math.floor(high / self.spacing)
+                if stop * self.spacing < high:
+                    stop += 1
+            self.first_steps.append(first)
+            self.indices.append(self.indices[-1] + (stop - first) + 1)
+            self.distances.append(end)
+        self.count = self.indices[-1] + 1
+
+    def at(self, index):
+        """Return distance and acoustic XYZ in metres for a valid sample index."""
+        i = bisect_left(self.indices, index)
+        if index == self.indices[i]:
+            return self.distances[i], self.points[i]
+        step = self.first_steps[i - 1] + index - self.indices[i - 1] - 1
+        distance = step * self.spacing
+        a, b = self.points[i - 1], self.points[i]
+        start = self.distances[i - 1]
+        fraction = (distance - start) / (self.distances[i] - start)
+        return distance, tuple(u + (v - u) * fraction for u, v in zip(a, b))
 
 
 def _component(capabilities, category, identity):
@@ -36,6 +93,9 @@ def prepare_scene(request, objects, scale, spectra, model_settings, capabilities
         return [1 - _number(value, label + " reflection_coefficient", 0, 1)] * 8
 
     def emission(identity, kind, spectrum_id, label):
+        if kind == "path" and "path" not in capabilities.get("source_kinds", []):
+            raise ModelError(f"{label}: this calculation engine does not support path sources. Update the engine "
+                             "to a version that does, or remove the path from the variant.")
         if kind not in capabilities.get("source_kinds", []):
             raise ModelError(f"{label}: {kind} sources are unsupported by the selected API.")
         spectrum = _spectrum(spectra, spectrum_id, label, "sound_power")
@@ -175,6 +235,11 @@ def prepare_scene(request, objects, scale, spectra, model_settings, capabilities
                     _, triangles = _triangulate(xy)
                     geometry["triangles"] = [list(t) for t in triangles]
                 source["geometry"] = geometry
+                if source_kind == "path":
+                    spacing = _number(item.get("spacing_m"), label + " spacing_m", 0)
+                    if spacing == 0:
+                        raise ModelError(f"{label}: spacing_m must be positive.")
+                    source["spacing_m"] = spacing
             request["sources"].append(source)
     if any(s["kind"] in ("area", "line") for s in request["sources"]) and (request["buildings"] or request["barriers"]):
         require("screened_extended_sources", "Selected extended sources and obstacles")

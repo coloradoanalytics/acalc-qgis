@@ -37,7 +37,9 @@ def required_layer_fields(kind):
     if (kind.is_building or kind.key == "barrier"):
         fields.update(("reflection_coefficient", "absorption_spectrum_id"))
     if kind.key == "area_receiver":
-        fields.update(("height_m", "spacing_m"))
+        fields.add("height_m")
+    if kind.has_spacing:
+        fields.add("spacing_m")
     if kind.key == "measurement":
         fields.update(ALL_MEASUREMENT_FIELDS)
     return fields
@@ -79,7 +81,9 @@ def initialize_added_object_fields(layer, kind, *, own_edit_command=True):
     if kind.height_controls:
         defaults.update(height_mode="individual", height_value=3.0 if kind.key == "barrier" else 6.0)
     if kind.key == "area_receiver":
-        defaults.update(height_m=1.5, spacing_m=10.0)
+        defaults["height_m"] = 1.5
+    if kind.has_spacing:
+        defaults["spacing_m"] = 10.0
     changes, replacements = [], []
     for fid, original in buffer.addedFeatures().items():
         feature = layer.getFeature(fid)
@@ -141,7 +145,7 @@ def style_model_layer(layer, kind):
     elif kind.geometry == "LineString":
         symbol = QgsLineSymbol.createSimple({"line_color": kind.color,
             "line_width": "0.85" if kind.key == "barrier" else "0.55",
-            "line_style": "dash" if kind.key == "terrain_line" else "solid"})
+            "line_style": {"terrain_line": "dash", "path_source": "dash dot"}.get(kind.key, "solid")})
     else:
         fill = {"area_receiver": "36,106,196,55", "ground_absorption": "87,148,92,65",
                 "trees": "45,113,61,95", "source_building": "184,107,53,95"}.get(kind.key, "173,158,139,125")
@@ -232,9 +236,12 @@ def configure_layer(layer, store, record):
         form = layer.editFormConfig()
         form.setReadOnly(index, True)
         layer.setEditFormConfig(form)
-    if kind.key == "area_receiver":
+    if kind.has_spacing:
+        spacing = "Position spacing (m)" if kind.key == "path_source" else "Point spacing (m)"
         for name, default, label, rule in (("height_m", "1.5", "Height above ground (m)", '"height_m" >= 0'),
-                                           ("spacing_m", "10", "Point spacing (m)", '"spacing_m" > 0')):
+                                           ("spacing_m", "10", spacing, '"spacing_m" > 0')):
+            if name == "height_m" and kind.key != "area_receiver":
+                continue
             index = fields.indexFromName(name)
             layer.setDefaultValueDefinition(index, QgsDefaultValue(default))
             layer.setFieldAlias(index, label)
@@ -431,8 +438,10 @@ def validate_layer(layer, kind, spectra=None, require_spectra=False, directiviti
                         missing = missing_bands(record["spectrum"])
                         if missing:
                             raise ModelError("Surface absorption is unknown at " + ", ".join(map(str, missing)) + " Hz.")
-            if kind.key == "area_receiver":
-                for name, label in (("height_m", "Height above ground"), ("spacing_m", "Point spacing")):
+            if kind.has_spacing:
+                checks = (("spacing_m", "Position spacing"),) if kind.key == "path_source" else (
+                    ("height_m", "Height above ground"), ("spacing_m", "Point spacing"))
+                for name, label in checks:
                     value = feature_value(feature, name)
                     if value is None or not math.isfinite(float(value)) or float(value) < 0 or (name == "spacing_m" and float(value) == 0):
                         raise ModelError(label + " must be finite and " + ("positive." if name == "spacing_m" else "non-negative."))

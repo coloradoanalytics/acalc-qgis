@@ -215,7 +215,7 @@ class CalculationStorageTests(unittest.TestCase):
             self.assertNotIn("horizontal_to_m", {row[1] for row in backup.execute("PRAGMA table_info(acalc_project)")})
         self.assertEqual(upgraded.calculation_runs(), [])
         self.assertIsNone(ModelStore.open(self.path).migration_backup)
-        self.assertEqual(len(list(self.path.parent.glob("*.schema-2-backup-*.gpkg"))), 1)
+        self.assertEqual(len(list(self.path.parent.glob("*.schema-2*.gpkg"))), 1)
 
     def test_schema4_upgrade_keeps_results_and_offers_conflicting_settings(self):
         other_id = self.store.add_variant("Hot day")

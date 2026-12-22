@@ -10,6 +10,12 @@ Use **Model → Open model…** to open either a native GeoPackage or a canonica
 choose the model, then a parent directory and a new working folder name.
 Extraction refuses existing folders and checks file sizes/hashes before opening
 the native model. The original project and model files remain available.
+If the model has an older schema, the plugin asks before upgrading it. The original
+model, its project bindings and rasters are copied into a versioned subfolder
+such as `model.schema-15/`. Allow space for these copies. Rasters that
+are already missing are skipped. To use the backup in
+the older plugin, open `model.schema-15/model.gpkg`. Keep that whole subfolder
+together. The source project file stays unchanged.
 
 Edit the extracted model normally. Save layer edits, model details and
 calculation parameters, then choose **Export portable project…** on the Model
@@ -325,7 +331,7 @@ leaves it unchanged. New models start with two empty catalogs.
 
 Sound power is entered as unweighted levels in **dB** only. Choose **total sound
 power**, **sound power per meter**, or **sound power per square meter** in the
-spectrum editor. Point sources accept total power; line sources accept total or
+spectrum editor. Point and path sources accept total power; line sources accept total or
 per-meter power; area sources accept total or per-square-meter power. Total power
 is distributed uniformly over a line’s acoustic length or an area’s emitting
 surface. Density levels gain `10 log10(length)` or `10 log10(area)`.
@@ -402,14 +408,24 @@ This release integrates directionality **authoring**, not directional propagatio
 The plugin and Rust engine reject calculations with assigned directional point
 sources, preserving prior results. Unassigned definitions do not affect calculations.
 
-The model uses schema 15. Opening a schema 1–14 model first writes a separate
-`*.schema-N-backup-*.gpkg` beside it, then upgrades it transactionally.
+The model uses schema 16. When you open a schema 1–15 model, the plugin asks
+whether to upgrade it. **Yes** saves the original beside it under a name with its
+schema version, such as `site.schema-15.gpkg`, and upgrades the model under its
+own name, `site.gpkg`, then opens it. **No** leaves the file unchanged and does not open it.
+An existing file is never overwritten; a further original becomes
+`site.schema-15-2.gpkg`. For a standalone GeoPackage, result rasters stay in
+`site_results`. To see them with the original in an older plugin, copy that
+folder to `site.schema-15_results`. For a portable working model, the
+[versioned backup folder](#portable-projects) already includes the rasters.
 Geometry, IDs, layer membership, and the latest results per variant are preserved.
+Schema 16 adds path sources and changes no existing data.
+The upgrade is saved at once. Results that were up to date stay up to date when
+upgrading from schema 13 or later; older models need a new calculation.
 Schema 14 separates Buildings from Source Buildings. Existing building layers with
 any attached sources, including archived layers, become Source Buildings; layers
 without sources stay Buildings. A mixed layer moves as a whole, preserving all
 objects, geometry, source assignments, IDs, and variant membership. The upgrade
-creates a backup before making changes.
+saves the original before making changes.
 
 Schema 13 declares each building-mounted point source as a surface or standoff
 point, following the distance rule that previously selected its convention
@@ -426,8 +442,8 @@ height above the explicit terrain surface; they have no inference flags.
 Schema 10 upgrades add empty building face-source assignments.
 Schema 8 upgrades add the directionality catalog and empty point-source assignments.
 Schema 7 upgrades also add empty absorption assignments without changing scalar
-reflection settings, spectra or terrain. Older plugins/engines reject schema 15;
-use the migration backup if needed. For older schemas, existing
+reflection settings, spectra or terrain. Older plugins/engines reject schema 16;
+use the saved original if needed. For older schemas, existing
 watt spectra convert to dB; old silence markers become 0. Numeric zero in a
 sound-power spectrum now always means no energy. Calculation parameters move to
 the shared model settings. If previous configurations had different parameter
@@ -436,7 +452,7 @@ running. Elevation groups and their caches are removed. Raster references and
 saved object coordinates are retained. Terrain now comes only from a variant's
 included layers; review older variants that relied on ground outside those layers
 or on raster surfaces. Sample those rasters onto objects if needed. Older plugins
-can use the backup. Re-export variant JSON after upgrading.
+can use the saved original. Re-export variant JSON after upgrading.
 See the [schema contract](GEOPACKAGE.md).
 
 ## Calculate receiver levels
@@ -638,6 +654,7 @@ run records when full reports were requested.
 | --- | --- | --- | --- |
 | Point sources | PointZM | X, Y, ground Z, height M | Orange circle |
 | Line sources | LineStringZM | X, Y, ground Z, height M | Amber line |
+| Path sources | LineStringZM | X, Y, ground Z, height M; position spacing | Dash-dot red line |
 | Area sources | PolygonZM | X, Y, ground Z, height M | Amber fill |
 | Point receivers | PointZM | X, Y, ground Z, height M | Blue diamond |
 | Measurements | PointZM | X, Y, ground Z, height M; manually entered levels | Teal triangle |
@@ -647,6 +664,22 @@ run records when full reports were requested.
 | Buildings | PolygonZM | X, Y, ground Z, height M | Translucent brown fill |
 | Terrain points | PointZ | X, Y, ground Z | Green point |
 | Terrain lines | LineStringZ | X, Y, ground Z | Dashed green line |
+
+A **path source** is a point source that moves along a line, such as a truck on a
+site road. The calculation places it at the start, at every **position spacing**
+(default **10 m**) along the path, at every vertex and at the end, always with its
+full total sound power. Each receiver, including each area-receiver grid point,
+takes only the one position with the highest dBA level there; all eight bands come
+from that position. The path then adds to the other sources as usual. Several paths
+each add their own maximum, even if those could not happen at the same moment. A
+wide spacing can miss the loudest place; reduce it for receivers close to the path.
+The line between vertices must stay above the ground and outside buildings.
+
+Point receiver results name the governing position: see the receiver's **Results**
+tab, or hover over its name on the Results page. Path sources need an engine that
+advertises them; the plugin asks you to update an older one. Back-calculation
+does not accept variants with path sources, because the loudest position can change
+with the spectrum.
 
 Area receivers have one polygon perimeter, a height above ground (default
 **1.5 m**) and point spacing (default **10 m**). Their regular grid is aligned

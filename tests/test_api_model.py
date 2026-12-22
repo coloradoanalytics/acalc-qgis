@@ -31,7 +31,7 @@ JOB = dict(id="opaque-job", state="completed")
 
 
 def extended_capabilities():
-    return dict(CAPABILITIES, api_version="1.1", source_kinds=["point", "line", "area"],
+    return dict(CAPABILITIES, api_version="1.1", source_kinds=["point", "line", "area", "path"],
                 features=["terrain_inference", "building_solids", "building_roof_mesh", "building_attached_sources",
                           "mixed_ground", "foliage_simple", "polyline_barriers", "reflecting_barriers",
                           "screened_extended_sources", "reflected_extended_sources"],
@@ -98,7 +98,7 @@ class ApiModelTests(unittest.TestCase):
 
     def feature(self, kind, points, **values):
         object_id = new_id()
-        geometry_type = "POINT" if kind in ("point_source", "point_receiver", "terrain_point", "measurement") else "LINESTRING" if kind in ("barrier", "terrain_line", "line_source") else "POLYGON"
+        geometry_type = "POINT" if kind in ("point_source", "point_receiver", "terrain_point", "measurement") else "LINESTRING" if kind in ("barrier", "terrain_line", "line_source", "path_source") else "POLYGON"
         dimensions = "" if kind in ("ground_absorption", "trees") else "Z" if kind.startswith("terrain") else "ZM"
         coordinates = ",".join(" ".join(map(str, p[:2] if not dimensions else p[:3] if dimensions == "Z" else p)) for p in points)
         wkt = f"{geometry_type} {dimensions} ({'(' if geometry_type == 'POLYGON' else ''}{coordinates}{')' if geometry_type == 'POLYGON' else ''})"

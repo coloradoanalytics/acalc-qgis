@@ -1,6 +1,6 @@
 {
  "capabilities": {
-  "algorithm_revision": "sha256:fdef4f9e013d9c594d05b3c747334ed55b62560a5649a8b9e65be84fbdff0e77",
+  "algorithm_revision": "sha256:efb104fb36d9c8887d2ffb5b0f48bb385e307673cdd7940d82cb8bc526e60e60",
   "api_version": "1.2",
   "atmospheric_absorption": "ISO 9613-1:1993",
   "component_profiles": [
@@ -308,7 +308,7 @@
     "restrictions": [
      "Dense vegetation applicability is an input declaration",
      "5km arc; no relevant vertical ray, chord >=10km or XY-turnback arc; clear vertical-wall bounces preserve one unfolded arc",
-     "Overlapping volumes united; 10\u201320m short row, >20m per-metre row capped at200m; below10m no table loss"
+     "Overlapping volumes united; 10–20m short row, >20m per-metre row capped at200m; below10m no table loss"
     ],
     "revision": "iso-rust-foliage-arc5000-v1",
     "verification_status": "partially_verified"
@@ -317,6 +317,7 @@
   "coordinates": "Cartesian metres, one vertical datum; acoustic XYZ distinct from ground references",
   "features": [
    "line_sources",
+   "path_sources",
    "emission_zones",
    "terrain_samples",
    "terrain_inference",
@@ -368,9 +369,9 @@
    "nonoverlapping_schema11"
   ],
   "implementation": {
-   "build_revision": "sha256:d3c1859a592d0eef8fd12637269b5e04cd9d3e1dc2d59bdb63e0346166e0dbd1",
+   "build_revision": "sha256:ee863c5ccebee8aee39881063c9c35d1441711c9d23c83f38d1efcd66dc4a96e",
    "name": "iso_rust",
-   "version": "0.1.4"
+   "version": "0.1.5"
   },
   "limitations": [
    "No declaration of ISO 17534 conformity. Published complete ISO/TR 17534-3 scene cases have not been verified for this 2024 implementation.",
@@ -381,11 +382,12 @@
    "Building-surface input power describes exterior radiation; no automatic +3 dB host gain or zero-length host reflection is added.",
    "The special long-term industrial-screening recommendation of ISO 9613-2:2024 7.4.1 Note1 is excluded; ordinary ground/screening coupling remains.",
    "Industrial/housing aggregate regions, detailed forest models, raw directivity-catalog conversion and inverse fitting have no implemented profile. The source_receiver_transfers capability supplies reference contributions for client-side fitting of homogeneous source powers; it does not perform an inverse fit.",
-   "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. No reflector-prefix or queue heuristic energy pruning is used.",
-   "Legacy receiver_margin_db is accepted for compatibility but ignored; receiver-relative pruning has been removed.",
-   "Pruning strategies dba/dbc are automatic and empirical: before each reflection order, contributions whose weighted upper bound is below the quietest receiver's weighted level less 10 log10(source count) + 15 dB (dBA) or + 20 dB (dBC) are skipped. Weighted totals were within about 0.01 dB of unpruned results in the recorded tests; individual octave bands can lose more. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
+   "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. Nothing is pruned without a cutoff; with one, reflection prefixes are cut only on conservative upper bounds.",
+   "Legacy receiver_margin_db is accepted for compatibility but ignored; that fixed receiver-relative margin has been removed.",
+   "Pruning strategies dba/dbc are automatic. Direct paths are ranked at each receiver by a conservative bound: sources within the margin constant (20 dB for dBA, 25 dB for dBC) of the largest bound are evaluated first, then the lowest-bound others are omitted while, in every octave band, their bounds sum to at most 10^(-c/10) of the energy those leaders delivered in that band, which limits the direct loss in each band and in the weighted level to 0.043 dB (dBA) or 0.014 dB (dBC). Reflections are pruned empirically, without a limit on single bands: before each reflection order, contributions whose weighted upper bound is below the weighted level of the receiver they reach, less 10 log10(source count) + 20 dB (dBA) or + 25 dB (dBC), are skipped. In the recorded checks (a 12-source courtyard at third order and a 200-source synthetic site at first order) weighted totals stayed within 0.05 dB of unpruned results, while single octave bands that contribute little to the weighted level lost up to about 2 dB (dBA) and 4 dB (dBC). A third constructed scene (13 sources, second order, dBA) lost up to 0.0564 dB, so 0.05 dB is not a general limit. These are observations on three scenes, not bounds: no total error bound is certified. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
    "Reflection order and numerical integration settings require convergence review for the application. A problem confined to one source/receiver/reflection pathway does not stop the run: it is reported as a receiver warning, bounded (in omitted energy) or unbounded (receiver marked incomplete). Other errors stop the calculation.",
    "Extended sources use positive adaptive quadrature with conservative transition treatment; reports distinguish discrepancy checks from certified unresolved-boundary coverage.",
+   "A path source is a point source evaluated at discrete positions along a line; each receiver takes only the position with the highest A-weighted level there. This maximum is an engine interpretation, not an ISO 9613-2 quantity, and it is resolved only to the position spacing. Several paths add their own maxima, whether or not those could occur together.",
    "Terrain triangulation and attachment revision identities are Rust-specific; identical preparation across backends remains unverified."
   ],
   "max_reflect_order": 5,
@@ -401,6 +403,7 @@
    "max_joint_contact_sequences_per_choice": 256,
    "max_joint_contact_supports": 16,
    "max_path_diagnostic_records": 100000,
+   "max_path_positions": 10000,
    "max_polygon_vertices": 10000,
    "max_receiver_areas": 10000,
    "max_sources": 10000,
@@ -413,6 +416,7 @@
    {
     "features": [
      "line_sources",
+     "path_sources",
      "emission_zones",
      "terrain_samples",
      "terrain_inference",
@@ -462,11 +466,12 @@
      "Building-surface input power describes exterior radiation; no automatic +3 dB host gain or zero-length host reflection is added.",
      "The special long-term industrial-screening recommendation of ISO 9613-2:2024 7.4.1 Note1 is excluded; ordinary ground/screening coupling remains.",
      "Industrial/housing aggregate regions, detailed forest models, raw directivity-catalog conversion and inverse fitting have no implemented profile. The source_receiver_transfers capability supplies reference contributions for client-side fitting of homogeneous source powers; it does not perform an inverse fit.",
-     "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. No reflector-prefix or queue heuristic energy pruning is used.",
-     "Legacy receiver_margin_db is accepted for compatibility but ignored; receiver-relative pruning has been removed.",
-     "Pruning strategies dba/dbc are automatic and empirical: before each reflection order, contributions whose weighted upper bound is below the quietest receiver's weighted level less 10 log10(source count) + 15 dB (dBA) or + 20 dB (dBC) are skipped. Weighted totals were within about 0.01 dB of unpruned results in the recorded tests; individual octave bands can lose more. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
+     "Source-first finite-portal beams query a 3D receiver index. Sources and reflection families are evaluated independently in parallel. Nothing is pruned without a cutoff; with one, reflection prefixes are cut only on conservative upper bounds.",
+     "Legacy receiver_margin_db is accepted for compatibility but ignored; that fixed receiver-relative margin has been removed.",
+     "Pruning strategies dba/dbc are automatic. Direct paths are ranked at each receiver by a conservative bound: sources within the margin constant (20 dB for dBA, 25 dB for dBC) of the largest bound are evaluated first, then the lowest-bound others are omitted while, in every octave band, their bounds sum to at most 10^(-c/10) of the energy those leaders delivered in that band, which limits the direct loss in each band and in the weighted level to 0.043 dB (dBA) or 0.014 dB (dBC). Reflections are pruned empirically, without a limit on single bands: before each reflection order, contributions whose weighted upper bound is below the weighted level of the receiver they reach, less 10 log10(source count) + 20 dB (dBA) or + 25 dB (dBC), are skipped. In the recorded checks (a 12-source courtyard at third order and a 200-source synthetic site at first order) weighted totals stayed within 0.05 dB of unpruned results, while single octave bands that contribute little to the weighted level lost up to about 2 dB (dBA) and 4 dB (dBC). A third constructed scene (13 sources, second order, dBA) lost up to 0.0564 dB, so 0.05 dB is not a general limit. These are observations on three scenes, not bounds: no total error bound is certified. The absolute cutoff prunes only before path construction, on conservative upper bounds: the unscreened family cap for point families with vertical reflectors, and summed cell bounds for line/area families. Computed contributions are never discarded. Point families with non-vertical reflectors are not pruned. Reported omissions are those bounds.",
      "Reflection order and numerical integration settings require convergence review for the application. A problem confined to one source/receiver/reflection pathway does not stop the run: it is reported as a receiver warning, bounded (in omitted energy) or unbounded (receiver marked incomplete). Other errors stop the calculation.",
      "Extended sources use positive adaptive quadrature with conservative transition treatment; reports distinguish discrepancy checks from certified unresolved-boundary coverage.",
+     "A path source is a point source evaluated at discrete positions along a line; each receiver takes only the position with the highest A-weighted level there. This maximum is an engine interpretation, not an ISO 9613-2 quantity, and it is resolved only to the position spacing. Several paths add their own maxima, whether or not those could occur together.",
      "Terrain triangulation and attachment revision identities are Rust-specific; identical preparation across backends remains unverified."
     ],
     "verification_status": "partially_verified"
@@ -475,6 +480,7 @@
   "progress_task_points": {
    "area_source": 3,
    "line_source": 2,
+   "path_source": 3,
    "point_source": 1,
    "preparation": 1
   },
@@ -494,9 +500,10 @@
   "source_kinds": [
    "point",
    "line",
-   "area"
+   "area",
+   "path"
   ],
   "verified_conformity": false
  },
- "source": "engine-iso 0.1.4 (iso_rust) capabilities as served by acalc-engine 0.1.4, without its transport section"
+ "source": "engine-iso 0.1.5 development build with path sources (iso_rust), without a transport section"
 }

@@ -7,14 +7,24 @@ import secrets
 import time
 import uuid
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 BUILDING_TYPES = frozenset(("building", "source_building"))
-SOURCE_TYPES = frozenset(("point_source", "line_source", "area_source", "source_building"))
+SOURCE_TYPES = frozenset(("point_source", "line_source", "path_source", "area_source", "source_building"))
 
 
 class ModelError(ValueError):
     pass
+
+
+class UpgradeRequired(ModelError):
+    """A valid model has an older schema and nobody has agreed to upgrade it."""
+
+    def __init__(self, version, original_name):
+        super().__init__(f"This model uses schema {version}; this version of Acalc uses schema {SCHEMA_VERSION}. "
+                         "It must be upgraded before it can be opened.")
+        self.version = version
+        self.original_name = original_name  # Where an upgrade keeps the original.
 
 
 def new_id():
@@ -50,6 +60,11 @@ class LayerType:
         return self.key in SOURCE_TYPES
 
     @property
+    def has_spacing(self):
+        """Stores ``spacing_m``: a receiver grid's interval or a path's positions."""
+        return self.key in ("area_receiver", "path_source")
+
+    @property
     def ground_points(self):
         # Area perimeters retain legacy ZM storage, but only define an XY grid.
         return self.elevation and self.key != "area_receiver"
@@ -63,6 +78,7 @@ LAYER_TYPES = {
     item.key: item for item in (
         LayerType("point_source", "Point sources", "Point source", "Point", True, "#d35f36", True),
         LayerType("line_source", "Line sources", "Line source", "LineString", True, "#d68c26", True),
+        LayerType("path_source", "Path sources", "Path source", "LineString", True, "#c9402b", True),
         LayerType("area_source", "Area sources", "Area source", "Polygon", True, "#d68c26", True),
         LayerType("source_building", "Source Buildings", "Source building", "Polygon", True, "#b86b35"),
         LayerType("point_receiver", "Point receivers", "Point receiver", "Point", True, "#246ac4"),

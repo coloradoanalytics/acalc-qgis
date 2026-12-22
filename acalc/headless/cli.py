@@ -20,7 +20,7 @@ import uuid
 import warnings
 
 from ..api_protocol import ApiError, LOCAL_BASE_URL, normalize_base_url
-from ..schema import ModelError
+from ..schema import ModelError, SCHEMA_VERSION
 
 EXIT_OK, EXIT_INTERNAL, EXIT_USAGE, EXIT_MODEL, EXIT_ENGINE, EXIT_CONFIRM, EXIT_CALCULATION = 0, 1, 2, 3, 4, 5, 6
 OUTPUT_VERSION = 1
@@ -52,9 +52,21 @@ class _Interrupted(Exception):
 
 # ---------------------------------------------------------------- model access
 
-def open_store(path):
+def open_store(path, upgrade=False):
+    from ..schema import UpgradeRequired
     from ..storage import ModelStore
-    return ModelStore.open(str(path))
+    try:
+        return ModelStore.open(str(path), upgrade=upgrade)
+    except UpgradeRequired as error:
+        raise ModelError(f"{error} Run “info MODEL --upgrade” to upgrade it; the original is kept beside it "
+                         f"as {error.original_name}.") from error
+
+
+def open_model(args):
+    store = open_store(args.model, args.upgrade)
+    if store.migration_backup:
+        args.upgraded = {"schema_version": store.metadata()["schema_version"], "original_model": store.migration_backup}
+    return store
 
 
 def pick_variant(store, value):
@@ -129,6 +141,12 @@ def live_profile(args):
 
 # ------------------------------------------------------------------ preparation
 
+def path_position_count(source):
+    """Count each vertex once, including vertices at spacing multiples."""
+    from ..api_scene import PathSamples
+    return PathSamples(source).count
+
+
 def size_report(request, capabilities, confirm_above):
     """Counts, engine limit violations and whether the run needs --confirm."""
     from ..api_model import _grid_axis_count
@@ -143,17 +161,19 @@ def size_report(request, capabilities, confirm_above):
     sources, receivers = len(request["sources"]), len(request.get("receivers", []))
     order = request["settings"].get("max_reflect_order", 0)
     request_bytes = len(json.dumps(request, allow_nan=False, separators=(",", ":")).encode("utf-8"))
-    pairs = sources * (receivers + cells)
+    positions = [path_position_count(source) for source in request["sources"] if source["kind"] == "path"]
+    pairs = (sources - len(positions) + sum(positions)) * (receivers + cells)
     work = pairs * (order + 1)
     violations = []
     for label, value, limit in (
             ("sources", sources, limits.get("max_sources")),
+            ("path positions", sum(positions), limits.get("max_path_positions")),
             ("receiver areas", len(request.get("area_receivers", [])), limits.get("max_receiver_areas")),
             ("grid cells in one receiver area", largest, limits.get("max_grid_candidates")),
             ("request bytes", request_bytes, transport.get("max_request_bytes"))):
         if type(limit) is int and value > limit:
             violations.append(f"{label}: {value:,} exceeds the engine limit of {limit:,}")
-    return {"source_count": sources, "receiver_count": receivers,
+    return {"source_count": sources, "path_positions_upper_bound": sum(positions), "receiver_count": receivers,
             "area_receiver_count": len(request.get("area_receivers", [])), "area_grid_cells_upper_bound": cells,
             "building_count": len(request.get("buildings", [])),
             "barrier_count": len(request.get("barriers", [])) + len(request.get("reflectors", [])),
@@ -178,8 +198,8 @@ def prepare(store, variant, capabilities, args):
     return snapshot, size
 
 
-def identity(snapshot, variant):
-    return {"variant_id": variant["variant_id"], "variant_name": variant["name"],
+def identity(snapshot):
+    return {"variant_id": snapshot["variant_id"], "variant_name": snapshot["variant_name"],
             "request_sha256": snapshot["request_sha256"], "input_sha256": snapshot["input_sha256"],
             "model_revision": snapshot["model_revision"],
             "pruning_strategy": snapshot["request"]["settings"].get("pruning_strategy")}
@@ -262,15 +282,43 @@ def wait_for(client, document, args, job_file=None):
     return document["job"]
 
 
+def completed_snapshot(store, document):
+    """Check a pending job against the upgraded model before fetching results."""
+    submitted = document["snapshot"]
+    version = submitted["provenance"]["project"]["schema_version"]
+    if not 13 <= version < SCHEMA_VERSION:
+        return submitted
+
+    # A schema migration changes both revision checks. Rebuild from the saved
+    # variant using the submitting engine's profile. The normal commit checks
+    # still protect against edits during download and raster preparation.
+    from ..api_model import prepare_calculation
+    current = prepare_calculation(store, submitted["variant_id"], submitted["capabilities"])
+    digest = current["request_sha256"]
+    if (current["project_id"] != submitted["project_id"]
+            or current["project_id"] != submitted["provenance"]["project"]["project_id"]
+            or current["variant_id"] != document["identity"]["variant_id"]
+            or current["request"] != submitted["request"]
+            or any(record["request_sha256"] != digest for record in
+                   (submitted, document["identity"], document["backend"]))):
+        raise ModelError("The upgraded model differs from the submitted calculation. "
+                         "Previous results were preserved. Run again for the current model.")
+    current["started_at"] = submitted["started_at"]
+    current["submitted_identity"] = dict(document["identity"], schema_version=version,
+                                         project_modified_at=submitted["project_modified_at"])
+    return current
+
+
 def finish(client, store, document, job_file):
     """Turn a terminal or still-running job into the command's outcome."""
     from . import engine
     job = document["job"]
     if job["state"] == "completed":
-        summary = engine.fetch_and_save(client, store, document["snapshot"], document["backend"], job)
+        snapshot = completed_snapshot(store, document)
+        summary = engine.fetch_and_save(client, store, snapshot, document["backend"], job)
         if job_file:
             Path(job_file).unlink(missing_ok=True)
-        return {"state": "completed", "saved": True, "run": summary, "job": job_summary(job)}
+        return {**identity(snapshot), "state": "completed", "saved": True, "run": summary, "job": job_summary(job)}
     if job["state"] in ("failed", "cancelled"):
         if job_file:
             Path(job_file).unlink(missing_ok=True)
@@ -287,7 +335,7 @@ def finish(client, store, document, job_file):
 def start_job(args):
     """Prepare, check size, submit once; returns (client, store, document)."""
     from . import engine
-    store = open_store(args.model)
+    store = open_model(args)
     variant = pick_variant(store, args.variant)
     client, profile, capabilities = live_profile(args)
     snapshot, size = prepare(store, variant, capabilities, args)
@@ -295,7 +343,7 @@ def start_job(args):
     backend = engine.backend_identity(client, profile, capabilities, snapshot["request_sha256"])
     job = engine.submit(client, profile, snapshot["request"])
     document = {"format": JOB_FORMAT, "model": str(Path(args.model).resolve()), "base_url": client.base_url,
-                "engine_name": profile["name"], "identity": identity(snapshot, variant), "size": size,
+                "engine_name": profile["name"], "identity": identity(snapshot), "size": size,
                 "job": job, "snapshot": snapshot, "backend": backend}
     return client, store, document
 
@@ -303,7 +351,7 @@ def start_job(args):
 # -------------------------------------------------------------------- commands
 
 def cmd_info(args):
-    store = open_store(args.model)
+    store = open_model(args)
     metadata = store.metadata()
     with store.connection(readonly=True) as db:
         counts = {}
@@ -344,16 +392,16 @@ def cmd_engines(args):
 
 
 def cmd_validate(args):
-    store = open_store(args.model)
+    store = open_model(args)
     variant = pick_variant(store, args.variant)
     capabilities, source = offline_capabilities(args)
     snapshot, size = prepare(store, variant, capabilities, args)
     return {"valid": True, "network_used": False, "validation_scope": "local request build; the engine may still reject it",
-            "capabilities_source": source, **identity(snapshot, variant), "size": size}
+            "capabilities_source": source, **identity(snapshot), "size": size}
 
 
 def cmd_request(args):
-    store = open_store(args.model)
+    store = open_model(args)
     variant = pick_variant(store, args.variant)
     if args.online:
         _, _, capabilities = live_profile(args)
@@ -361,7 +409,7 @@ def cmd_request(args):
     else:
         capabilities, source = offline_capabilities(args)
     snapshot, size = prepare(store, variant, capabilities, args)
-    output = {"capabilities_source": source, **identity(snapshot, variant), "size": size}
+    output = {"capabilities_source": source, **identity(snapshot), "size": size}
     if args.output:
         # The exact bytes that are hashed and would be sent.
         Path(args.output).write_text(json.dumps(snapshot["request"], allow_nan=False, separators=(",", ":")),
@@ -387,7 +435,7 @@ def cmd_run(args):
     write_job_file(job_file, document)
     wait_for(client, document, args, job_file)
     outcome = finish(client, store, document, job_file)
-    return {"engine": document["engine_name"], "base_url": document["base_url"], **document["identity"],
+    return {"engine": document["engine_name"], "base_url": document["base_url"],
             "size": document["size"], **outcome}
 
 
@@ -407,8 +455,7 @@ def cmd_status(args):
 def cmd_wait(args):
     document, client = _job_context(args)
     wait_for(client, document, args, args.job_file)
-    outcome = finish(client, open_store(document["model"]), document, args.job_file)
-    return {**document["identity"], **outcome}
+    return finish(client, open_store(document["model"]), document, args.job_file)
 
 
 def cmd_fetch(args):
@@ -416,8 +463,7 @@ def cmd_fetch(args):
     document, client = _job_context(args)
     document["job"] = engine.poll(client, document["job"], document["snapshot"]["request"])
     write_job_file(args.job_file, document)
-    outcome = finish(client, open_store(document["model"]), document, args.job_file)
-    return {**document["identity"], **outcome}
+    return finish(client, open_store(document["model"]), document, args.job_file)
 
 
 def cmd_cancel(args):
@@ -436,7 +482,8 @@ def cmd_cancel(args):
 
 
 def cmd_results(args):
-    store = open_store(args.model)
+    from ..api_model import saved_path_positions
+    store = open_model(args)
     variant = pick_variant(store, args.variant)
     run = store.latest_calculation_run(variant["variant_id"])
     if run is None:
@@ -450,6 +497,9 @@ def cmd_results(args):
                 "a_weighted_db": row["broadband_a_db"], "z_weighted_db": row["broadband_z_db"],
                 "octave_db": row["octave_levels"], "state": metadata.get("state"),
                 "band_states": metadata.get("band_states")}
+        positions = saved_path_positions(metadata)
+        if positions:
+            item["path_positions"] = positions
         if args.contributions:
             item["sources"] = metadata.get("sources")
         receivers.append(item)
@@ -472,6 +522,8 @@ def build_parser():
 
     def model(sub, variant=True):
         sub.add_argument("model", help="Path to the model GeoPackage (.gpkg).")
+        sub.add_argument("--upgrade", action="store_true", help="Upgrade a model saved with an older schema, "
+                         "keeping the original beside it. Without this, an older model is refused.")
         if variant:
             sub.add_argument("--variant", help="Variant name or ID. Optional when the model has one variant.")
 
@@ -558,7 +610,7 @@ def _clean(value):
 
 def main(argv=None):
     warnings.filterwarnings("ignore", category=FutureWarning, module="osgeo")
-    command, code = None, EXIT_OK
+    args, command, code = None, None, EXIT_OK
     try:
         args = build_parser().parse_args(argv)
         command = args.command
@@ -580,5 +632,7 @@ def main(argv=None):
         code = EXIT_INTERNAL
         output = {"ok": False, "output_version": OUTPUT_VERSION, "command": command,
                   "error": {"type": type(error).__name__, "message": str(error)}}
+    if hasattr(args, "upgraded"):  # Also when the command then failed.
+        output["model_upgrade"] = args.upgraded
     print(json.dumps(_clean(output), indent=None if os.environ.get("ACALC_COMPACT_JSON") else 1, default=str))
     return code

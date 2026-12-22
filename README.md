@@ -103,7 +103,7 @@ results and the engine's 2024 method.
 
 ## Features
 
-- Point, line and area sources; point and area receivers; measurements.
+- Point, line, path (moving point) and area sources; point and area receivers; measurements.
 - Buildings, source buildings with wall- and roof-mounted sources, barriers,
   terrain points and lines, ground absorption areas and dense foliage.
 - Terrain generated from elevation rasters, plus raster sampling of object

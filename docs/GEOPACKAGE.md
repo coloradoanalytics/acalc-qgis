@@ -1,7 +1,7 @@
-# Acalc model GeoPackage — schema 15
+# Acalc model GeoPackage — schema 16
 
 The canonical project JSON hierarchy version is independent of native model
-schema 15. `acalc/portable_project.py` maps this complete native model to
+schema 16. `acalc/portable_project.py` maps this complete native model to
 `project.models[]` as an entity with `payload.application = "acalc-qgis"`,
 `model_schema_version`, `crs`, `units`, `metadata` and `file_ids`. File records
 contain the actual native bytes, declared byte sizes, SHA-256 hashes and project
@@ -14,8 +14,9 @@ The GeoPackage binds to `model.gpkg`; result files retain their native relative
 layout under `model_results/`; elevation dependencies live under
 `elevation/<raster-id>/`. Native model identity and containing shared
 project/entity identity are independent. Extraction binds raster paths at runtime
-without rewriting stored paths, CRS, units, object IDs or geometry. Portable
-opening skips native upgrades and history pruning to retain the original bytes.
+without rewriting stored paths, CRS, units, object IDs or geometry. Opening a
+portable model with the current schema retains its exact bytes. One with an older
+schema is upgraded only with the user's consent, as described below.
 See [portable project workflow](USER_GUIDE.md#portable-projects).
 
 This is the model authoring contract. It describes the file written by the
@@ -25,13 +26,13 @@ infer evaluation semantics from QGIS styling, visibility, feature order, or FIDs
 ## Container and coordinates
 
 - SQLite GeoPackage with application ID `0x47504B47` and normal `gpkg_*` tables.
-- Exactly one `acalc_project` row; `schema_version = 15`. Readers reject unsupported
+- Exactly one `acalc_project` row; `schema_version = 16`. Readers reject unsupported
   schema versions and unknown feature types. Schemas 1–5 upgrade as described below.
 - All feature tables use the same projected CRS, recorded as `crs_wkt` and, when
   available, `crs_authid`. Its SRS is also registered by normal GeoPackage geometry
   metadata. XY uses the CRS's linear unit (`horizontal_unit`); multiplying by
   `horizontal_to_m` converts it to metres. The plugin derives that positive finite
-  factor from the authoritative WKT and verifies it on opening a schema 15 model.
+  factor from the authoritative WKT and verifies it on opening a schema 16 model.
   Geographic / longitude-latitude CRS is not accepted.
 - Schema 3 writers serialize `acalc_project.crs_wkt` using GDAL/OSR
   `SpatialReference.ExportToWkt()` (canonical WKT1), consistently with each
@@ -142,6 +143,7 @@ only changes the display name, preserving layer IDs and variant references.
 | --- | --- | --- | --- |
 | `point_source` | POINT | 1 | 1 |
 | `line_source` | LINESTRING | 1 | 1 |
+| `path_source` | LINESTRING | 1 | 1 |
 | `area_source` | POLYGON | 1 | 1 |
 | `source_building` | POLYGON | 1 | 1 |
 | `ground_absorption` | POLYGON | 0 | 0 |
@@ -492,12 +494,27 @@ Model export is not a calculation-readiness assertion. Calculation supports
 unassigned sources and explicitly rejects any assigned directional point
 source in the selected variant, before publishing results.
 
-## Upgrade from schemas 1–13
+## Upgrade from schemas 1–15
 
-Opening a valid older model upgrades it transactionally to schema 15. SQLite's
-backup API first writes `<stem>.schema-<old-version>-backup-<UUID>.gpkg` beside
-the original, including committed WAL data. Backups are never overwritten.
-Failure rolls back all changes and retains the backup.
+Opening a valid older model asks the user first; the headless tool needs `--upgrade`.
+Without consent the file is not changed or opened. With it, SQLite's backup API
+saves the original beside the model as `<stem>.schema-<old-version>.gpkg`,
+including committed WAL data, and the model is upgraded transactionally to schema
+16 under its own name. If that name is taken, `-2`, `-3` and so on is added; files
+are never overwritten. For a portable working model, Acalc checks the project
+binding first and saves the original as `model.schema-<old-version>/model.gpkg`.
+The folder includes its companion, project descriptor, bound elevation files
+and the result rasters referenced by the saved runs at the time of upgrade.
+The original filename inside the folder preserves the portable binding.
+It reserves the SQLite writer while checking the schema and making the backup,
+then commits the schema changes and opening maintenance together. If migration
+fails, SQLite rolls back the changes and the saved original remains available.
+Upgrades from schema 13 or later change no calculation input, so runs whose
+`project_modified_at` matched the model are moved to its new `modified_at` and stay
+current. Runs that were already stale stay stale.
+
+Schema 16 adds the `path_source` layer type. Existing tables and results are
+unchanged. Older plugins reject schema 16, so a path is never silently omitted.
 
 Schema 14 introduces `source_building`. Legacy `building` layers containing any
 nonempty `face_sources` array become Source Buildings, including archived layers.
@@ -564,14 +581,14 @@ The raster table is reduced to its reference columns, retaining names, paths, ID
 and bands without opening external files. Coordinates and layer membership are
 unchanged; raster samples are not silently baked into geometry. Review migrated
 variants that depended on off-variant layers, raster surfaces or priority overlays.
-The backup retains their previous definitions and caches. Schema-5 calculation
+The saved original retains their previous definitions and caches. Schema-5 calculation
 settings are retained.
 
-Failed transactions retain the old schema and the backup. Opening schema 15 makes
-no further backup. The optional `ground_mode` column and building/barrier
+Failed transactions retain the old schema and the saved original. Opening schema 16
+makes no further copy. The optional `ground_mode` column and building/barrier
 `reflection_coefficient` columns are appended when missing, leaving existing
 values null and geometry unchanged. Older plugins can open the
-backup; re-export variant JSON from the upgraded model.
+saved original; re-export variant JSON from the upgraded model.
 
 Engine 0.10.0 builds terrain from variant object membership and ignores rasters.
 Legacy `enabled` values, including zero, do not exclude objects or terrain inputs.
@@ -600,11 +617,11 @@ The group refresh CLI options have been removed.
 | `height_mode` | Buildings: `average`, `highest`, `lowest`, `absolute`, `individual` (default), or `absolute_individual`. Barriers (schema 15): `average`, `individual` (default), or `absolute_individual` |
 | `height_value` | Buildings: finite REAL H in metres, default 6; non-negative for shared relative modes, absolute elevation for `absolute`, ignored by building per-point modes. Barriers (schema 15): default 3; nominal height controls the shared top in `average` and fills editable per-point heights when changed in `individual`. Absolute per-point tops are Z + M. |
 | `height_m` | Area receiver only: finite non-negative REAL in metres, default 1.5; height of every generated point above local ground |
-| `spacing_m` | Area receiver only: finite positive REAL in metres, default 10; horizontal grid interval on both axes |
+| `spacing_m` | Area receiver: finite positive REAL in metres, default 10; horizontal grid interval on both axes. Path source (schema 16): the same constraints and default; distance between evaluated positions along the path |
 | `broadband_a_db` | Measurement only: nullable finite REAL A-weighted sound-pressure level in dBA; entered manually when no octaves are supplied, otherwise derived from entered octaves |
 | `broadband_z_db` | Measurement only: legacy nullable REAL retained for file compatibility; no longer calculated or displayed |
 | `level_63_db` … `level_8000_db` | Measurement only: eight nullable finite REAL unweighted octave sound-pressure levels in dB re 20 µPa |
-| `spectrum_id` | Nullable TEXT, only on point/line/area source tables; exact ID of a model `sound_power` spectrum; null/empty means unassigned |
+| `spectrum_id` | Nullable TEXT, only on point/line/path/area source tables; exact ID of a model `sound_power` spectrum; null/empty means unassigned |
 
 Measurement NULL means unknown, while numeric zero is a real 0 dB observation.
 dBA is the energetic sum over the entered octave levels after applying the
@@ -976,6 +993,13 @@ the result remains an attribute row with null geometry and
 unknown calculation position. Result points open the original receiver's properties
 through its stable identity and select the matching variant. Deleted receivers
 retain their saved result rows, even though their properties can no longer open.
+
+For each calculated path source, the plugin checks the returned position index,
+distance and acoustic XYZ against the submitted path before replacing a run.
+It builds the receiver metadata field `path_positions` from those contributions.
+Each record contains `source_id`, `name`, zero-based `index`, `distance_m`,
+`x` and `y` in model units, `elevation_m` and `a_weighted_db`. The field is
+absent when no path contributes energy.
 
 #### Area result GeoTIFFs (current runs)
 

@@ -66,7 +66,9 @@ def add_feature(layer, kind, name="Example"):
     if kind.key == "trees":
         feature["canopy_height"] = 10.0
     if kind.key == "area_receiver":
-        feature["height_m"], feature["spacing_m"] = 1.5, 10.0
+        feature["height_m"] = 1.5
+    if kind.has_spacing:
+        feature["spacing_m"] = 10.0
     feature.setGeometry(geometry_from_rows(rows_for(kind), kind))
     assert layer.addFeature(feature)
     return feature

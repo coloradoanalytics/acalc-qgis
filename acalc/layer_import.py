@@ -18,7 +18,7 @@ from .storage import require_name
 from .trees import DEFAULT_CANOPY_HEIGHT, canopy_height
 
 
-DEFAULT_HEIGHTS = {"point_source": 1.0, "line_source": 0.5, "area_source": 0.5,
+DEFAULT_HEIGHTS = {"point_source": 1.0, "line_source": 0.5, "path_source": 1.0, "area_source": 0.5,
                    "point_receiver": 1.5, "measurement": 1.5, "area_receiver": 1.5,
                    "barrier": 3.0, "building": 6.0, "source_building": 6.0}
 
@@ -139,11 +139,14 @@ def _prepare_import(source, options, target_crs, context, raster=None):
                 attributes.update(height_mode=options.building_height_mode, height_value=height)
             if kind.key == "barrier":
                 attributes.update(height_mode="individual", height_value=height)
-            if kind.key == "area_receiver":
-                spacing = numeric(feature, "", options.spacing, "Point spacing (m)", 0)
+            if kind.has_spacing:
+                label = "Position spacing" if kind.key == "path_source" else "Point spacing"
+                spacing = numeric(feature, "", options.spacing, label + " (m)", 0)
                 if spacing == 0:
-                    raise ModelError("Point spacing must be positive.")
-                attributes.update(height_m=height, spacing_m=spacing)
+                    raise ModelError(label + " must be positive.")
+                attributes["spacing_m"] = spacing
+            if kind.key == "area_receiver":
+                attributes["height_m"] = height
             if kind.key == "ground_absorption":
                 attributes["ground_factor"] = numeric(feature, options.ground_factor_field, options.ground_factor, "Ground factor G", 0, 1)
             if kind.key == "trees":

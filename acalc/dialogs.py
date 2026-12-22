@@ -396,6 +396,22 @@ class FeatureDialog(QDialog):
             hint = QLabel("Calculation points follow the terrain at one uniform height above ground. The perimeter defines only the grid boundary; points inside or on buildings are excluded.")
             hint.setWordWrap(True)
             coordinate_layout.addWidget(hint)
+        if kind.key == "path_source":
+            controls = QFormLayout()
+            self.spacing_m = LengthSpinBox(self.input_unit)
+            spacing = float(feature_value(feature, "spacing_m", 10))
+            # Preserve positive values authored through GIS fields even when
+            # they fall outside the normal editing range.
+            self.spacing_m.setRange(min(0.0001, spacing) if spacing > 0 else 0.0001,
+                                    max(1000000, spacing))
+            self.spacing_m.setValue(spacing)
+            controls.addRow("Position spacing", self.spacing_m)
+            coordinate_layout.addLayout(controls)
+            hint = QLabel("The source is evaluated at this spacing along the path, at every vertex and at both ends, "
+                          "with its full sound power at each position. Each receiver takes only the position with the "
+                          "highest dBA level there.")
+            hint.setWordWrap(True)
+            coordinate_layout.addWidget(hint)
         self.columns = ["X", "Y"] + ([f"Ground Z ({elevation_unit})"] if kind.ground_points else []) + ([f"Height ({elevation_unit})"] if kind.height and kind.key != "area_receiver" else [])
         self.table = QTableWidget(0, len(self.columns))
         self.table.setItemDelegate(InactiveCellDelegate(self.table, inactive_background, inactive_foreground))
@@ -748,7 +764,7 @@ class FeatureDialog(QDialog):
         self.update_coordinate_controls()
 
     def add_row(self):
-        height = {"point_source": 1.0, "line_source": 0.5, "area_source": 0.5, "point_receiver": 1.5, "measurement": 1.5, "barrier": 3.0, "building": 6.0, "source_building": 6.0}.get(self.kind.key, 0.0)
+        height = {"point_source": 1.0, "line_source": 0.5, "path_source": 1.0, "area_source": 0.5, "point_receiver": 1.5, "measurement": 1.5, "barrier": 3.0, "building": 6.0, "source_building": 6.0}.get(self.kind.key, 0.0)
         if self.kind.key == "barrier":
             height = self.height_value.value()
         self.add_values((0, "", "", 0.0, height))
@@ -969,6 +985,8 @@ class FeatureDialog(QDialog):
         if self.kind.key == "area_receiver":
             return {"height_m": self.height_m.value(), "spacing_m": self.spacing_m.value()}
         values = {"ground_mode": self.ground_mode.currentData()}
+        if self.kind.key == "path_source":
+            values["spacing_m"] = self.spacing_m.value()
         if self.kind.key == "point_source":
             values.update(self.directivity.attributes())
         if self.kind.height_controls:

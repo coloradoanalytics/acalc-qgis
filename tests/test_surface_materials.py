@@ -289,7 +289,7 @@ class SurfaceMaterialMigrationTests(ModelFixture):
             self.assertEqual(json.loads(db.execute("SELECT definition_json FROM acalc_variants").fetchone()[0])["schema_version"], 7)
             for record in records:
                 self.assertNotIn("absorption_spectrum_id", [row["name"] for row in db.execute(f'PRAGMA table_info("{record["table_name"]}")')])
-        self.assertEqual(len(list(self.path.parent.glob("*.schema-7-backup-*.gpkg"))), 1)
+        self.assertEqual(len(list(self.path.parent.glob("*.schema-7*.gpkg"))), 1)
         with self.store.connection() as db:
             db.execute("DROP TRIGGER fail_material_migration")
         upgraded = ModelStore.open(self.path)

@@ -7,18 +7,20 @@ Connections are short-lived so QGIS can edit feature tables independently.
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import itertools
 import json
 import math
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import tempfile
 import uuid
 
 from osgeo import ogr, osr
 
-from .schema import BUILDING_TYPES, LAYER_TYPES, SCHEMA_VERSION, ModelError, definition, new_id
+from .schema import BUILDING_TYPES, LAYER_TYPES, SCHEMA_VERSION, ModelError, UpgradeRequired, definition, new_id
 from .directivity_storage import DirectivityStore
 from .spectra import SPECTRUM_KINDS, validate_spectrum, compatible_power, upgrade_spectrum
 from .measurement import ALL_MEASUREMENT_FIELDS, MEASUREMENT_FIELDS, resolved_measurement
@@ -197,10 +199,10 @@ class ModelStore(DirectivityStore):
         return cls.open(path)
 
     @classmethod
-    def open(cls, path, preserve_native=False):
+    def open(cls, path, upgrade=True):
+        """Open a model. Without `upgrade`, an older one raises UpgradeRequired, unchanged."""
         store = cls(path)
         portable = Path(store.path).with_suffix(".acalc-qgis.json").is_file()
-        preserve_native = preserve_native or portable
         if not Path(store.path).is_file():
             raise ModelError("The model file does not exist.")
         try:
@@ -258,7 +260,9 @@ class ModelStore(DirectivityStore):
                     if version >= 11 and kind.is_building:
                         required.add("face_sources")
                     if kind.key == "area_receiver":
-                        required.update(("height_m", "spacing_m"))
+                        required.add("height_m")
+                    if kind.has_spacing:
+                        required.add("spacing_m")
                     if kind.key == "measurement":
                         required.update(ALL_MEASUREMENT_FIELDS)
                     if kind.key == "ground_absorption":
@@ -316,70 +320,47 @@ class ModelStore(DirectivityStore):
             if "no such table" in str(error):
                 raise ModelError("This GeoPackage is not an Acalc model. Create a new Acalc model first.") from error
             raise
-        if preserve_native and version != SCHEMA_VERSION:
-            raise ModelError("Portable native models require the current model schema; upgrade a separate native copy first.")
-        if version < SCHEMA_VERSION:
-            store._upgrade_model(version, horizontal_to_m, canonical_crs_wkt(srs))
-        if not preserve_native:
-            store._ensure_measurement_input_triggers()
-            store._ensure_ground_mode()
-            store._ensure_reflection_coefficients()
-            store.discard_calculation_history()
+        # Resolve the working folder before changing any native data. Its
+        # project can still describe the original schema after an upgrade.
         if portable:
             from .portable_project import attach
-            attach(store)
+            attach(store, project["project_id"])
+        if version < SCHEMA_VERSION:
+            if not upgrade:
+                original = store._original_path(version)
+                raise UpgradeRequired(version, str(original.relative_to(Path(store.path).parent)))
+            store._upgrade_model(version, horizontal_to_m, canonical_crs_wkt(srs))
+        elif not portable:
+            # A current portable model keeps its exact bytes.
+            with store.connection() as db:
+                db.execute("BEGIN IMMEDIATE")
+                store._maintain_model(db)
         return store
 
-    def _ensure_measurement_input_triggers(self):
-        """Track existing Measurement layers now that they are prediction inputs."""
-        with self.connection(readonly=True) as db:
-            triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
-            tables = [row[0] for row in db.execute("SELECT table_name FROM acalc_layers WHERE feature_type='measurement'")
-                      if any(f"acalc_touch_{row[0]}_{event}" not in triggers for event in ("insert", "update", "delete"))]
-        if tables:
-            with self.connection() as db:
-                for table in tables:
-                    self._create_input_triggers(db, table)
-                # Earlier runs omitted these receivers; keep those results but
-                # require a fresh calculation before claiming model agreement.
-                db.execute("UPDATE acalc_project SET modified_at=?", (now(),))
-
-    def _ensure_reflection_coefficients(self):
-        """Append nullable surface overrides to existing schema-7 models.
-
-        NULL inherits the shared default. Never rewrite saved geometry or
-        existing coefficients; the engine version marks old results stale.
-        """
-        with self.connection(readonly=True) as db:
-            tables = [row["table_name"] for row in db.execute(
-                "SELECT table_name FROM acalc_layers WHERE feature_type IN ('building','source_building','barrier')")
-                if "reflection_coefficient" not in {field["name"] for field in db.execute(
-                    f'PRAGMA table_info("{row["table_name"]}")')}]
-        if not tables:
-            return
-        with self.connection() as db:
-            db.execute("BEGIN IMMEDIATE")
-            for table in tables:
+    def _maintain_model(self, db):
+        """Complete all on-open maintenance in the caller's transaction."""
+        self._ensure_measurement_input_triggers(db)
+        for layer in db.execute("SELECT table_name,feature_type FROM acalc_layers").fetchall():
+            table = layer["table_name"]
+            kind = LAYER_TYPES[layer["feature_type"]]
+            if kind.ground_points or kind.is_building or kind.key == "barrier":
                 fields = {row["name"] for row in db.execute(f'PRAGMA table_info("{table}")')}
-                if "reflection_coefficient" not in fields:
-                    db.execute(f'ALTER TABLE "{table}" ADD COLUMN reflection_coefficient REAL')
-
-    def _ensure_ground_mode(self):
-        """Ensure explicit ground authoring metadata exists."""
-        with self.connection(readonly=True) as db:
-            tables = [row["table_name"] for row in db.execute(
-                "SELECT table_name,feature_type FROM acalc_layers")
-                if LAYER_TYPES[row["feature_type"]].ground_points and "ground_mode" not in {field["name"] for field in db.execute(
-                    f'PRAGMA table_info("{row["table_name"]}")')}]
-        if not tables:
-            return
-        with self.connection() as db:
-            db.execute("BEGIN IMMEDIATE")
-            for table in tables:
-                # Another opener may have appended the field since the read.
-                fields = {row["name"] for row in db.execute(f'PRAGMA table_info("{table}")')}
-                if "ground_mode" not in fields:
+                if kind.ground_points and "ground_mode" not in fields:
                     db.execute(f'ALTER TABLE "{table}" ADD COLUMN ground_mode TEXT')
+                if (kind.is_building or kind.key == "barrier") and "reflection_coefficient" not in fields:
+                    db.execute(f'ALTER TABLE "{table}" ADD COLUMN reflection_coefficient REAL')
+        self._discard_calculation_history(db)
+
+    def _ensure_measurement_input_triggers(self, db):
+        """Track existing Measurement layers now that they are prediction inputs."""
+        triggers = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+        tables = [row[0] for row in db.execute("SELECT table_name FROM acalc_layers WHERE feature_type='measurement'")
+                  if any(f"acalc_touch_{row[0]}_{event}" not in triggers for event in ("insert", "update", "delete"))]
+        if tables:
+            for table in tables:
+                self._create_input_triggers(db, table)
+            # Earlier runs omitted these receivers. Keep them as stale results.
+            db.execute("UPDATE acalc_project SET modified_at=?", (now(),))
 
     @staticmethod
     def _remove_z_inference(db):
@@ -414,20 +395,65 @@ class ModelStore(DirectivityStore):
         """Reduce files written by older versions to one result set per variant."""
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            obsolete = db.execute("""SELECT old.run_id FROM acalc_calculation_runs AS old WHERE EXISTS (
-                SELECT 1 FROM acalc_calculation_runs AS newer
-                WHERE newer.variant_id=old.variant_id AND
-                (newer.finished_at>old.finished_at OR
-                 (newer.finished_at=old.finished_at AND newer.run_id>old.run_id)))""").fetchall()
-            db.executemany("DELETE FROM acalc_receiver_results WHERE run_id=?", obsolete)
-            db.executemany("DELETE FROM acalc_calculation_runs WHERE run_id=?", obsolete)
+            self._discard_calculation_history(db)
 
-    def _upgrade_model(self, version, horizontal_to_m, canonical_crs_wkt):
-        """Back up a validated legacy file, then update metadata in one transaction."""
-        backup = Path(self.path).with_name(Path(self.path).stem + f".schema-{version}-backup-{new_id()}.gpkg")
-        # SQLite backup includes committed WAL contents, unlike a filesystem copy.
-        fd = os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        os.close(fd)
+    @staticmethod
+    def _discard_calculation_history(db):
+        obsolete = db.execute("""SELECT old.run_id FROM acalc_calculation_runs AS old WHERE EXISTS (
+            SELECT 1 FROM acalc_calculation_runs AS newer
+            WHERE newer.variant_id=old.variant_id AND
+            (newer.finished_at>old.finished_at OR
+             (newer.finished_at=old.finished_at AND newer.run_id>old.run_id)))""").fetchall()
+        db.executemany("DELETE FROM acalc_receiver_results WHERE run_id=?", obsolete)
+        db.executemany("DELETE FROM acalc_calculation_runs WHERE run_id=?", obsolete)
+
+    def _original_path(self, version):
+        """An unused name for the original of an upgraded model, with its schema version."""
+        path = Path(self.path)
+        for number in itertools.count(1):
+            name = f"{path.stem}.schema-{version}{f'-{number}' if number > 1 else ''}"
+            if getattr(self, "portable_context", None):
+                folder = path.with_name(name)
+                if not os.path.lexists(folder):
+                    return folder / path.name
+            else:
+                original = path.with_name(name + ".gpkg")
+                if not os.path.lexists(original):
+                    return original
+
+    @contextmanager
+    def _upgrade_transaction(self, version):
+        """Reserve the writer before checking and backing up the committed schema."""
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT schema_version FROM acalc_project").fetchone()[0] != version:
+                raise ModelError("Another program upgraded this model. Open it again.")
+            backup = self._backup_original(version)
+            # Schemas 13 and later changed no calculation input, so results
+            # that match the model still do. Results from before Measurements
+            # were tracked become stale here, before the matching ones are found.
+            keeps_inputs = version >= 13
+            if keeps_inputs:
+                self._ensure_measurement_input_triggers(db)
+                revision = db.execute("SELECT modified_at FROM acalc_project").fetchone()[0]
+            yield db
+            self._maintain_model(db)
+            if keeps_inputs:
+                db.execute("""UPDATE acalc_calculation_runs
+                    SET project_modified_at=(SELECT modified_at FROM acalc_project)
+                    WHERE project_modified_at=?""", (revision,))
+        self.migration_backup = str(backup)
+
+    def _backup_original(self, version):
+        # A separate reader can copy committed WAL data while the upgrade
+        # holds the write reservation. The writer has not changed any pages.
+        backup = self._original_path(version)
+        portable = backup.parent != Path(self.path).parent
+        if portable:
+            backup.parent.mkdir(mode=0o700)
+        else:
+            fd = os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
         try:
             with self.connection(readonly=True) as source:
                 target = sqlite3.connect(backup)
@@ -435,13 +461,22 @@ class ModelStore(DirectivityStore):
                     source.backup(target)
                 finally:
                     target.close()
+            shutil.copymode(self.path, backup)
+            if portable:
+                from .portable_project import copy_working_files
+                copy_working_files(self, backup.parent, version)
         except Exception:
-            backup.unlink()
+            if portable:
+                shutil.rmtree(backup.parent)
+            else:
+                backup.unlink()
             raise
-        with self.connection() as db:
-            db.execute("BEGIN IMMEDIATE")
+        return backup
+
+    def _upgrade_model(self, version, horizontal_to_m, canonical_crs_wkt):
+        with self._upgrade_transaction(version) as db:
             self._add_barrier_heights(db)
-            if version in (7, 8, 9, 10, 11, 12, 13, 14):
+            if version in (7, 8, 9, 10, 11, 12, 13, 14, 15):
                 # Add authoring fields, declare legacy point mountings, and
                 # classify buildings which already contain component sources.
                 # Preserve geometry, rasters, settings, catalogs and result rows verbatim.
@@ -462,7 +497,6 @@ class ModelStore(DirectivityStore):
                 db.execute("UPDATE acalc_project SET schema_version=?,modified_at=?", (SCHEMA_VERSION, now()))
                 db.execute("UPDATE gpkg_contents SET description=? WHERE table_name IN ('acalc_project','acalc_layers','acalc_variants','acalc_spectra')",
                            (f"Acalc model metadata; schema version {SCHEMA_VERSION}",))
-                self.migration_backup = str(backup)
                 return
             columns = {row["name"] for row in db.execute("PRAGMA table_info(acalc_project)")}
             if "horizontal_to_m" not in columns:
@@ -521,7 +555,6 @@ class ModelStore(DirectivityStore):
             db.execute("UPDATE acalc_project SET schema_version=?,modified_at=?", (SCHEMA_VERSION, now()))
             db.execute("UPDATE gpkg_contents SET description=? WHERE table_name IN ('acalc_project','acalc_layers','acalc_variants','acalc_spectra')",
                        (f"Acalc model metadata; schema version {SCHEMA_VERSION}",))
-        self.migration_backup = str(backup)
 
     @staticmethod
     def _add_barrier_heights(db):
@@ -1055,7 +1088,9 @@ class ModelStore(DirectivityStore):
                 fields.append(("reflection_coefficient", ogr.OFTReal, None))
                 fields.append(("absorption_spectrum_id", ogr.OFTString, None))
             if kind.key == "area_receiver":
-                fields += [("height_m", ogr.OFTReal, "1.5"), ("spacing_m", ogr.OFTReal, "10")]
+                fields.append(("height_m", ogr.OFTReal, "1.5"))
+            if kind.has_spacing:
+                fields.append(("spacing_m", ogr.OFTReal, "10"))
             if kind.key == "measurement":
                 fields += [(field, ogr.OFTReal, None) for field in ALL_MEASUREMENT_FIELDS]
             for field_name, field_type, default in fields:

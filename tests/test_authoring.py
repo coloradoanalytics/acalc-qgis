@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtTest import QTest
-from qgis.PyQt.QtWidgets import QApplication, QDialog, QLineEdit
+from qgis.PyQt.QtWidgets import QApplication, QDialog, QLineEdit, QMessageBox
 
 from acalc.calculation_settings import default_settings, ISO_ENGINE
 from acalc.dialogs import FeatureDialog
@@ -264,7 +264,8 @@ class AuthoringTests(ModelFixture):
         layer.endEditCommand()
         undo_count = layer.undoStack().count()
         try:
-            self.assertTrue(self.plugin.open_project(path))
+            with patch('acalc.plugin.QMessageBox.question', return_value=QMessageBox.StandardButton.Yes):
+                self.assertTrue(self.plugin.open_project(path))
             self.assertIs(self.plugin.layers[record['layer_id']], layer)
             self.assertTrue(layer.isEditable())
             self.assertTrue({'height_mode', 'height_value', 'ground_mode'} <= set(layer.fields().names()))

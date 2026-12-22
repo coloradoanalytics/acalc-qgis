@@ -127,12 +127,12 @@ The capabilities response contains:
 | `quality_guidance` | Array of reviewed QA documents/edition qualifications. |
 | `verified_conformity` | Boolean; `false` for current implementations. |
 | `frequencies_hz` | `[63,125,250,500,1000,2000,4000,8000]`. |
-| `source_kinds` | Supported kinds, for example `["point","line","area"]`. Combinations remain subject to profile restrictions. |
+| `source_kinds` | Supported kinds, for example `["point","line","area","path"]`. Combinations remain subject to profile restrictions. |
 | `receiver_kinds` | Initially `["point","area"]`; native area grids expand during preparation. |
 | `coordinates`, `ground` | Descriptions of supported coordinate and ground models. |
 | `max_reflect_order` | Largest accepted reflection order, for example `5`. |
 | `pruning_strategies` | Optional. Weighted levels accepted by `settings.pruning_strategy`; Rust lists `["dba","dbc"]` and the feature `pruning_strategy`. |
-| `progress_task_points` | `{"preparation":1,"point_source":1,"line_source":2,"area_source":3}`. |
+| `progress_task_points` | `{"preparation":1,"point_source":1,"line_source":2,"area_source":3,"path_source":3}`. |
 | `limitations` | Array of scope and verification qualifications. |
 | `profile_limits` | Object advertising numerical/resource limits; see the settings section. |
 | `transport` | Object with `max_request_bytes`, `max_retained_jobs`, `event_interval_ms`, `job_persistence`, `event_replay`. |
@@ -153,6 +153,7 @@ work-in-progress source structures.
 | Feature identifier | Fields / behavior requiring it |
 | --- | --- |
 | `line_sources`, `emission_zones` | Line geometry, per-metre power and original-source zones. |
+| `path_sources` | `kind: path`: a point source moved along a line, with `spacing_m` (below). |
 | `terrain_samples` | Ground samples/breaklines, engine-built terrain and terrain-relative points. |
 | `terrain_inference` | Named inference targets, `ground_ref`, indexed `geometry`, staged surface construction. |
 | `mixed_ground` | Material regions and an explicit overlap/boundary policy. |
@@ -222,6 +223,7 @@ model and relabel it as measured ground.
 | `point_source` | Join `spectrum_id`, normalize its spectrum, emit `kind: point` and an absolute or ground-referenced location. |
 | `area_source` | Preserve original ID and actual 3D emitting domain with an explicit nonoverlapping triangle mesh. Respect the established surface definition; reject ambiguous nonplanar polygon triangulation. Map catalog power basis as below. |
 | `line_source` | Send `kind: line`, acoustic `vertices`, original ID and `total_power` or `power_per_m` spectrum. Two task points belong to the physical line, independent of segmentation. |
+| `path_source` | Send `kind: path`, line geometry, original ID, `spacing_m` in metres and a `total_power` spectrum. |
 | `point_receiver` | Submit absolute or ground-referenced location and stable ID. |
 | `area_receiver` | Submit native `area_receivers` or equivalent pre-expanded receivers. Native grids sample prepared terrain and automatically exclude included building footprints. Ignore legacy perimeter Z/M and ground-mode fields. |
 | `acalc_spectra.spectrum_json` | Require resolved forward `values`, sound-power quantity, unweighted octave bands, and correct units. Do not use adjustable `initial_values`. Under model spectrum version 2, numeric zero is silence and becomes API null; model null is unknown and is an error, **not** API silence. Preserve finite nonzero values, including negatives. |
@@ -367,6 +369,48 @@ Example area source (insert into `sources`):
   ]
 }
 ```
+
+### Path sources
+
+A path source is a point source moved along a polyline. Each receiver takes only
+the position with the highest A-weighted level there, with all eight bands from
+that position (the engine's `docs/ALGORITHM.md`, Path sources).
+
+```json
+{
+  "id": "truck-route",
+  "kind": "path",
+  "power_basis": "total_power",
+  "spectrum": [102, 98, 96, 95, 94, 92, 88, 80],
+  "vertices": [[0,0,1], [80,0,1], [80,40,1]],
+  "spacing_m": 10
+}
+```
+
+`spectrum` is the moving source's total power, the same at every position;
+`power_basis` may only be `total_power`. Geometry is a line's: `vertices`, or
+`geometry.vertices` with ground references. `spacing_m` is required and positive.
+Positions are the start, every multiple of the spacing along the 3D length, every
+vertex and the end. A step within 1e-6 m of a vertex along the path counts
+once at the vertex. All path sources of a request may have at most
+`profile_limits.max_path_positions` positions together; more is `unsupported`.
+Zones, directivity, attachments, hosts and `predominant_height_m` are rejected.
+
+Where the path delivers energy, its entry in an explicit receiver's `sources`
+adds the governing position:
+
+```json
+"path_position": {"index": 4, "distance_m": 40.0, "position": [40.0, 0.0, 1.0]}
+```
+
+`index` counts positions from zero in travel order and `distance_m` is measured
+along the path. A `failed_pathway` warning of a path also carries its position
+index as `path_position`. Path diagnostics list only the governing position's
+records. When no position delivers energy, the engine returns no records for
+that path at that receiver. The source's `omitted_energy` still covers competing
+positions. Records from every position count towards the limit. Paths are not
+accepted with `output.source_power_transfers`. Automatic pruning evaluates
+paths in full and excludes them from ranking and reflection cutoff statistics.
 
 ### Ground references and unresolved emitting geometry
 
@@ -1340,13 +1384,13 @@ unit, not a change in the calculated sound levels. The
 frontend retains saved values without attempting to convert historical counts.
 
 ```text
-total_task_points = 1 + point_source_count + 2 * line_source_count + 3 * area_source_count
+total_task_points = 1 + point_source_count + 2 * line_source_count + 3 * area_source_count + 3 * path_source_count
 percent = 100 * completed_task_points / total_task_points
 ```
 
 Freeze the denominator when the job is accepted. Preparation receives 1 point,
 each original point source 1, each original line source 2, and each original
-area source 3, matching the advertised `progress_task_points`. Receiver areas receive no additional task points.
+area or path source 3, matching the advertised `progress_task_points`. Receiver areas receive no additional task points.
 A source's points are divided equally over all explicit and generated point receivers; each completed receiver
 operation earns that share once all required paths, integration and its local
 reduction succeed. Fractional completed points are permitted. For example, one

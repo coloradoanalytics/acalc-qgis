@@ -140,7 +140,7 @@ class ModelDock(QDockWidget):
         self.directivity_page = DirectivityPage(controller)
         self.stack.addWidget(self.directivity_page)
         self.sources_page = LayerTabsPage(
-            (("point_source", "Points"), ("line_source", "Lines"), ("area_source", "Areas"),
+            (("point_source", "Points"), ("line_source", "Lines"), ("path_source", "Paths"), ("area_source", "Areas"),
              ("source_building", "Source Buildings")),
             self.show_view)
         self.stack.addWidget(self.sources_page)

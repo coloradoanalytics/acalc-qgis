@@ -198,7 +198,9 @@ class ImportLayerDialog(QDialog):
         self.show_row(self.ground_factor, bool(kind and kind.key == "ground_absorption"))
         self.show_row(self.canopy_height, bool(kind and kind.key == "trees"))
         self.trees_guidance.setVisible(bool(kind and kind.key == "trees"))
-        self.show_row(self.spacing, bool(kind and kind.key == "area_receiver"))
+        self.show_row(self.spacing, bool(kind and kind.has_spacing))
+        self.form.labelForField(self.spacing).setText(
+            "Position spacing" if kind and kind.key == "path_source" else "Receiver spacing")
         self.show_row(self.spectrum, bool(kind and kind.spectrum))
 
     def options(self):

@@ -21,9 +21,10 @@ exclude objects, consistent with the model contract. Measurements are listed
 as omitted noncalculation objects; they are not converted to prediction receivers.
 
 QSI conversion blocks legacy objects awaiting explicit ground Z, building-attached emitters,
-receiver areas, Trees, assigned directivity and assigned absorption spectra,
+receiver areas, path sources, Trees, assigned directivity and assigned absorption spectra,
 polygon holes and conflicting explicit ground values at identical XY. These
-require explicit ground authoring or additional mapping, as applicable. Empty unsupported
+require explicit ground authoring or additional mapping, as applicable. A path source
+is not a line source: exporting it as one would spread its power along the line. Empty unsupported
 layers do not block export. No selected acoustic object is silently dropped.
 Vertical area sources are excluded by the 2021 manual's QSI profile; the
 exporter requires valid XY polygon geometry and a planar emitting polygon.

@@ -65,7 +65,7 @@ def _geometry(blob, kind, srs_id, label):
     if envelope > 4 or flags & 0x30 or struct.unpack("<i" if flags & 1 else ">i", blob[4:8])[0] != srs_id:
         raise ModelError(f"{label}: invalid geometry flags or coordinate reference.")
     geometry = ogr.CreateGeometryFromWkb(blob[8 + (0, 32, 48, 48, 64)[envelope]:])
-    expected = "POINT" if kind in ("point_source", "point_receiver", "terrain_point") else "LINESTRING" if kind in ("barrier", "terrain_line", "line_source") else "POLYGON"
+    expected = "POINT" if kind in ("point_source", "point_receiver", "terrain_point") else "LINESTRING" if kind in ("barrier", "terrain_line", "line_source", "path_source") else "POLYGON"
     if geometry is None or geometry.IsEmpty() or geometry.GetGeometryName() != expected:
         raise ModelError(f"{label}: expected a nonempty {expected.lower()}.")
     if kind not in ("ground_absorption", "trees") and (not geometry.Is3D() or kind not in ("terrain_point", "terrain_line") and not geometry.IsMeasured()):
@@ -210,6 +210,11 @@ def prepare_calculation(store, variant_id, capabilities, *, relationships=False)
                 object_kind = "point_receiver" if kind == "measurement" else kind
                 observed = None
                 if relationships:
+                    if kind == "path_source":
+                        # The governing position moves with the spectrum, so
+                        # its level is not a linear function of source power.
+                        raise ModelError(f"{label}: back-calculation does not support path sources. "
+                                         "Use a variant without them.")
                     if kind == "measurement":
                         observed = [item.get(f"level_{band}_db") for band in OCTAVE_BANDS]
                         for value in observed:
@@ -222,7 +227,7 @@ def prepare_calculation(store, variant_id, capabilities, *, relationships=False)
                         object_kind = "terrain_point"
                     elif kind == "area_receiver":
                         continue
-                if object_kind not in ("point_source", "line_source", "area_source", "point_receiver", "area_receiver", "terrain_point", "terrain_line", "barrier", "building", "source_building", "ground_absorption", "trees"):
+                if object_kind not in ("point_source", "line_source", "path_source", "area_source", "point_receiver", "area_receiver", "terrain_point", "terrain_line", "barrier", "building", "source_building", "ground_absorption", "trees"):
                     raise ModelError(f"{label}: unsupported feature type {kind}.")
                 try:
                     object_id = str(uuid.UUID(item["object_id"]))
@@ -441,6 +446,53 @@ def _broadband_z(bands):
 PATHWAY_WARNING_KINDS = {"failed_pathway", "unresolved_pathways_above_tolerance", "integration_tolerance_exceeded"}
 
 
+def _path_positions(contributions, mapping, paths, label, scale):
+    """The position of each path source that governs one receiver.
+
+    XY are returned in model units; Z is the acoustic elevation in metres.
+    """
+    result = []
+    for source in contributions:
+        reference = mapping[source["source_id"]]
+        path = paths.get(source["source_id"])
+        if path is None or source["state"] != "calculated":
+            continue
+        value = source.get("path_position")
+        if (not isinstance(value, dict) or type(value.get("index")) is not int or not 0 <= value["index"] < path.count
+                or not isinstance(value.get("position"), list) or len(value["position"]) != 3):
+            raise ModelError(f"{label}: the API did not identify the governing position of a path source.")
+        x, y, z = (_number(number, label + " path position") for number in value["position"])
+        distance = _number(value.get("distance_m"), label + " path distance", 0)
+        expected_distance, expected_point = path.at(value["index"])
+        if (not math.isclose(distance, expected_distance, rel_tol=0, abs_tol=1e-6)
+                or math.dist((x, y, z), expected_point) > 1e-6):
+            raise ModelError(f"{label}: the governing position differs from the submitted path.")
+        result.append(dict(source_id=source["source_id"], name=reference["name"], index=value["index"],
+                           distance_m=distance,
+                           x=x / scale, y=y / scale, elevation_m=z, a_weighted_db=source["a_weighted_db"]))
+    return result
+
+
+def saved_path_positions(metadata):
+    """Skip malformed position records in older or externally edited results."""
+    positions = metadata.get("path_positions") if isinstance(metadata, dict) else None
+    if not isinstance(positions, list):
+        return []
+    valid = []
+    for entry in positions:
+        if (not isinstance(entry, dict) or not isinstance(entry.get("name"), str)
+                or type(entry.get("index")) is not int or entry["index"] < 0):
+            continue
+        try:
+            _number(entry.get("distance_m"), "path distance", 0)
+            for key in ("x", "y", "elevation_m", "a_weighted_db"):
+                _number(entry.get(key), key)
+        except ModelError:
+            continue
+        valid.append(entry)
+    return valid
+
+
 def _receiver_warnings(receiver, identity):
     """Validate a receiver's pathway warnings and completeness flag."""
     warnings = receiver.get("warnings", [])
@@ -613,7 +665,9 @@ def save_completed_calculation(store, snapshot, result, backend, job, rasters=No
     for key in ("atmosphere", "ground", "settings"):
         if not isinstance(result.get(key), dict) or any(result[key].get(field) != value for field, value in request[key].items()):
             raise ModelError(f"The API result {key} differs from the submitted settings.")
+    from .api_scene import PathSamples
     source_ids = {source["id"] for source in request["sources"]}
+    paths = {source["id"]: PathSamples(source) for source in request["sources"] if source["kind"] == "path"}
     explicit = {receiver["id"]: receiver for receiver in request["receivers"]}
     downloads = area_raster_downloads(snapshot, result)
     rasters = rasters or {}
@@ -670,6 +724,10 @@ def save_completed_calculation(store, snapshot, result, backend, job, rasters=No
         # Only top-level metadata fields are added; nested contributions are
         # serialized immediately and never mutated.
         metadata = dict(receiver)
+        metadata.pop("path_positions", None)  # Reserved for validated, model-unit values.
+        positions = _path_positions(contributions, mapping, paths, identity, snapshot["horizontal_to_m"])
+        if positions:
+            metadata["path_positions"] = positions
         saved_receivers.append(dict(metadata))
         metadata["geometry_gpkg_hex"] = _point_blob(reference["srs_id"], snapshot["horizontal_to_m"], position, receiver_ground)
         rows.append((reference["layer_id"], object_id, name, _json(bands), _broadband_z(bands), total, _json(metadata)))

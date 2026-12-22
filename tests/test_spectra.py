@@ -152,7 +152,7 @@ class SpectrumStoreTests(ModelFixture):
             for table in tables:
                 self.assertEqual(db.execute(f'SELECT * FROM "{table}"').fetchall(), geometry[table])
         self.assertIsNone(ModelStore.open(copied).migration_backup)
-        self.assertEqual(len(list(copied.parent.glob("legacy.schema-1-backup-*.gpkg"))), 1)
+        self.assertEqual(len(list(copied.parent.glob("legacy.schema-1*.gpkg"))), 1)
         store.add_spectrum("After upgrade", power())
         self.assertEqual(len(ModelStore.open(copied).spectra()), 1)
 
@@ -182,7 +182,7 @@ class SpectrumStoreTests(ModelFixture):
         self.assertEqual(self.store.metadata()["schema_version"], 1)
         with self.store.connection(readonly=True) as db:
             self.assertEqual([tuple(row) for row in db.execute("SELECT * FROM acalc_configurations")], before)
-        self.assertEqual(len(list(self.path.parent.glob("*.schema-1-backup-*.gpkg"))), 1)
+        self.assertEqual(len(list(self.path.parent.glob("*.schema-1*.gpkg"))), 1)
 
 
 class SpectrumEditorTests(ModelFixture):

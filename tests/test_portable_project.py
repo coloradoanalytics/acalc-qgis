@@ -46,7 +46,7 @@ class PortableProjectTests(unittest.TestCase):
         native = Path(self.store.path).read_bytes()
         document = self.exported()
         model = models(document)[0]
-        self.assertEqual(model["payload"]["model_schema_version"], 15)
+        self.assertEqual(model["payload"]["model_schema_version"], 16)
         self.assertNotEqual(model["id"], document["project"]["info"]["project_id"])
         imported = self.imported(document)
         self.assertEqual(Path(imported.path).read_bytes(), native)
@@ -167,6 +167,19 @@ class PortableProjectTests(unittest.TestCase):
         self.assertNotIn("model_results/unrelated-owner.txt", binding["files"].values())
         imported = self.imported(document)
         self.assertEqual((results_directory(imported) / "result.tif").read_bytes(), path.read_bytes())
+        # A new calculation can replace the original raster after extraction.
+        # Back up the files referenced by the database at upgrade time.
+        from tests.test_model_upgrade import set_schema
+        saved = results_directory(imported) / "later.tif"
+        (results_directory(imported) / "result.tif").rename(saved)
+        with imported.connection() as db:
+            metadata["area_rasters"] = [dict(path="later.tif")]
+            db.execute("UPDATE acalc_calculation_runs SET metadata_json=?", (json.dumps(metadata),))
+        set_schema(imported.path, 15)
+        upgraded = ModelStore.open(imported.path)
+        backup = ModelStore(upgraded.migration_backup)
+        self.assertEqual((results_directory(backup) / "later.tif").read_bytes(), saved.read_bytes())
+        self.assertFalse((results_directory(backup) / "result.tif").exists())
         path.unlink()
         with self.assertRaisesRegex(ModelError, "raster is missing"):
             self.exported()
